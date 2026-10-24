@@ -1,0 +1,14 @@
+[project]
+name = "adr2skill"
+version = "0.1.0"
+description = "Turn architecture decision records into agent skills that actually fire."
+readme = "README.md"
+authors = [
+    { name = "Gaurav Ratnawat", email = "gkratnawat01@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
