@@ -49,6 +49,14 @@ fn superseded_madr_produces_no_skill() {
 }
 
 #[test]
+fn rejected_or_deprecated_madr_produces_no_skill() {
+    for status in ["rejected", "deprecated"] {
+        let text = ACCEPTED_MADR.replace("status: accepted", &format!("status: {status}"));
+        assert_eq!(to_skill(&text), None, "status {status}");
+    }
+}
+
+#[test]
 fn accepted_madr_keeps_decision_and_drops_history() {
     let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill");
 
