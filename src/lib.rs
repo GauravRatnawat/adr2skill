@@ -22,7 +22,10 @@ pub fn to_skill(text: &str) -> Option<Skill> {
 /// `fallback_name` is used when the title has no ASCII letters or digits to slug.
 fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     let (meta, body) = split_frontmatter(text);
-    let status = status(meta).or_else(|| status(body)).unwrap_or_default();
+    let status = status(meta)
+        .or_else(|| status(body))
+        .or_else(|| section(body, "## Status").map(|s| first_line(s).to_lowercase()))
+        .unwrap_or_default();
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
         return None;
     }
@@ -127,6 +130,18 @@ fn status(text: &str) -> Option<String> {
         let line = line.trim_start_matches(['*', '-', ' ']).to_lowercase();
         line.strip_prefix("status:").map(|s| s.trim().to_string())
     })
+}
+
+/// The text under `heading` (heading line included), up to the next `##` heading.
+fn section<'a>(body: &'a str, heading: &str) -> Option<&'a str> {
+    let start = body.match_indices(heading).map(|(i, _)| i).find(|&i| {
+        (i == 0 || body[..i].ends_with('\n')) && body[i + heading.len()..].starts_with(['\n', '\r'])
+    })?;
+    let rest = &body[start..];
+    let end = rest[heading.len()..]
+        .find("\n## ")
+        .map_or(rest.len(), |i| i + heading.len());
+    Some(rest[..end].trim())
 }
 
 /// The Decision Outcome section, its `###` subsections included, up to the next `##` heading.

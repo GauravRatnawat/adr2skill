@@ -176,6 +176,9 @@ Ops must run point in time backups.
 
 #[test]
 fn superseded_nygard_status_section_produces_no_skill() {
-    let text = NYGARD.replace("\nAccepted\n", "\nSuperseded by [3. Use CockroachDB](0003-use-cockroachdb.md)\n");
+    let text = NYGARD.replace(
+        "\nAccepted\n",
+        "\nSuperseded by [3. Use CockroachDB](0003-use-cockroachdb.md)\n",
+    );
     assert_eq!(to_skill(&text), None);
 }
