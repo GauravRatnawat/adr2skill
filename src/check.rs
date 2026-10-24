@@ -4,9 +4,18 @@ use crate::{owned_by, prepare, source_id};
 
 /// Check local source drift. No writes.
 pub fn check_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
+    check_dir_with_source(adr_dir, out, None)
+}
+
+/// Check with same stable source name used for build.
+pub fn check_dir_with_source(
+    adr_dir: &Path,
+    out: &Path,
+    source: Option<&str>,
+) -> io::Result<Vec<String>> {
     refuse_link(out)?;
     let skills = prepare(adr_dir)?;
-    let source = source_id(adr_dir)?;
+    let source = source_id(adr_dir, source)?;
     let mut drift = Vec::new();
     for (skill, _) in &skills {
         let dir = out.join(&skill.name);

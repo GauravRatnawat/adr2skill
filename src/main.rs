@@ -8,8 +8,8 @@ use std::{
 use adr2skill::eval;
 
 const USAGE: &str = "usage:
-  adr2skill build <adr-dir> <skills-dir>
-  adr2skill check <adr-dir> <skills-dir>
+  adr2skill build <adr-dir> <skills-dir> [--source <name>]
+  adr2skill check <adr-dir> <skills-dir> [--source <name>]
   adr2skill eval <skills-dir> <cases-file> [--ask \"<model command>\"]   (default: claude -p)";
 const DEFAULT_ASK: &str = "claude -p";
 
@@ -18,8 +18,10 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
-        ["build", adr_dir, out] => build(adr_dir, out),
-        ["check", adr_dir, out] => check(adr_dir, out),
+        ["build", adr_dir, out] => build(adr_dir, out, None),
+        ["build", adr_dir, out, "--source", source] => build(adr_dir, out, Some(source)),
+        ["check", adr_dir, out] => check(adr_dir, out, None),
+        ["check", adr_dir, out, "--source", source] => check(adr_dir, out, Some(source)),
         ["eval", skills, cases] => run_eval(skills, cases, DEFAULT_ASK),
         ["eval", skills, cases, "--ask", ask] => run_eval(skills, cases, ask),
         _ => {
@@ -29,8 +31,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn build(adr_dir: &str, out: &str) -> ExitCode {
-    match adr2skill::build_dir(Path::new(adr_dir), Path::new(out)) {
+fn build(adr_dir: &str, out: &str, source: Option<&str>) -> ExitCode {
+    match adr2skill::build_dir_with_source(Path::new(adr_dir), Path::new(out), source) {
         Ok(names) => {
             for name in names {
                 println!("{name}");
@@ -41,8 +43,8 @@ fn build(adr_dir: &str, out: &str) -> ExitCode {
     }
 }
 
-fn check(adr_dir: &str, out: &str) -> ExitCode {
-    match adr2skill::check_dir(Path::new(adr_dir), Path::new(out)) {
+fn check(adr_dir: &str, out: &str, source: Option<&str>) -> ExitCode {
+    match adr2skill::check_dir_with_source(Path::new(adr_dir), Path::new(out), source) {
         Ok(drift) if drift.is_empty() => {
             println!("Skills current.");
             ExitCode::SUCCESS

@@ -1,6 +1,6 @@
 mod check;
 pub mod eval;
-pub use check::check_dir;
+pub use check::{check_dir, check_dir_with_source};
 
 use std::{
     fs, io,
@@ -58,13 +58,22 @@ fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
 
 /// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
 pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
+    build_dir_with_source(adr_dir, out, None)
+}
+
+/// Build with stable source name when checkout paths change.
+pub fn build_dir_with_source(
+    adr_dir: &Path,
+    out: &Path,
+    source: Option<&str>,
+) -> io::Result<Vec<String>> {
     match fs::symlink_metadata(out) {
         Ok(meta) if !meta.is_dir() => return Err(output_collision(out)),
         Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
         _ => {}
     }
     let skills = prepare(adr_dir)?;
-    let source = source_id(adr_dir)?;
+    let source = source_id(adr_dir, source)?;
     write_skills(out, &source, skills)
 }
 
@@ -110,7 +119,15 @@ fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     Ok(skills)
 }
 
-fn source_id(adr_dir: &Path) -> io::Result<String> {
+fn source_id(adr_dir: &Path, source: Option<&str>) -> io::Result<String> {
+    if let Some(name) = source {
+        return Ok(format!(
+            "named-{}",
+            name.bytes()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        ));
+    }
     Ok(fs::canonicalize(adr_dir)?
         .as_os_str()
         .as_encoded_bytes()
