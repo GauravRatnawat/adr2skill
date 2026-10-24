@@ -118,3 +118,19 @@ fn build_dir_refuses_two_adrs_with_the_same_title_and_writes_nothing() {
     assert!(!out.exists());
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn build_dir_names_skill_after_file_when_title_has_no_ascii_letters() {
+    let root = std::env::temp_dir().join(format!("adr2skill-utf-{}", std::process::id()));
+    let (adrs, out) = (root.join("adr"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    let japanese = ACCEPTED_MADR.replace("# Use JSON for service payloads", "# ログの形式");
+    fs::write(adrs.join("0007-Logging.md"), japanese).unwrap();
+
+    let written = build_dir(&adrs, &out).unwrap();
+
+    assert_eq!(written, vec!["0007-logging".to_string()]);
+    let skill = fs::read_to_string(out.join("0007-logging/SKILL.md")).unwrap();
+    assert!(skill.starts_with("---\nname: 0007-logging\n"));
+    fs::remove_dir_all(&root).unwrap();
+}
