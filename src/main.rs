@@ -9,6 +9,7 @@ use adr2skill::eval;
 
 const USAGE: &str = "usage:
   adr2skill build <adr-dir> <skills-dir>
+  adr2skill check <adr-dir> <skills-dir>
   adr2skill eval <skills-dir> <cases-file> [--ask \"<model command>\"]   (default: claude -p)";
 const DEFAULT_ASK: &str = "claude -p";
 
@@ -18,6 +19,7 @@ fn main() -> ExitCode {
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     match args.as_slice() {
         ["build", adr_dir, out] => build(adr_dir, out),
+        ["check", adr_dir, out] => check(adr_dir, out),
         ["eval", skills, cases] => run_eval(skills, cases, DEFAULT_ASK),
         ["eval", skills, cases, "--ask", ask] => run_eval(skills, cases, ask),
         _ => {
@@ -34,6 +36,22 @@ fn build(adr_dir: &str, out: &str) -> ExitCode {
                 println!("{name}");
             }
             ExitCode::SUCCESS
+        }
+        Err(err) => fail(adr_dir, err),
+    }
+}
+
+fn check(adr_dir: &str, out: &str) -> ExitCode {
+    match adr2skill::check_dir(Path::new(adr_dir), Path::new(out)) {
+        Ok(drift) if drift.is_empty() => {
+            println!("Skills current.");
+            ExitCode::SUCCESS
+        }
+        Ok(drift) => {
+            for row in drift {
+                println!("{row}");
+            }
+            ExitCode::FAILURE
         }
         Err(err) => fail(adr_dir, err),
     }

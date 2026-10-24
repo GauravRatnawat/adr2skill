@@ -1,4 +1,6 @@
+mod check;
 pub mod eval;
+pub use check::check_dir;
 
 use std::{
     fs, io,
@@ -61,6 +63,12 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
         Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
         _ => {}
     }
+    let skills = prepare(adr_dir)?;
+    let source = source_id(adr_dir)?;
+    write_skills(out, &source, skills)
+}
+
+fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     let mut paths: Vec<_> = fs::read_dir(adr_dir)?
         .map(|entry| entry.map(|e| e.path()))
         .collect::<io::Result<_>>()?;
@@ -99,12 +107,23 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
         skills.push((skill, path));
     }
 
-    let source = fs::canonicalize(adr_dir)?
+    Ok(skills)
+}
+
+fn source_id(adr_dir: &Path) -> io::Result<String> {
+    Ok(fs::canonicalize(adr_dir)?
         .as_os_str()
         .as_encoded_bytes()
         .iter()
         .map(|byte| format!("{byte:02x}"))
-        .collect::<String>();
+        .collect())
+}
+
+fn write_skills(
+    out: &Path,
+    source: &str,
+    skills: Vec<(Skill, PathBuf)>,
+) -> io::Result<Vec<String>> {
     for (skill, _) in &skills {
         let dir = out.join(&skill.name);
         match fs::symlink_metadata(&dir) {
@@ -116,13 +135,13 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
         let path = dir.join("SKILL.md");
         let is_owned = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file())
             && fs::read(&path).is_ok_and(|bytes| {
-                std::str::from_utf8(&bytes).is_ok_and(|text| owned_by(text, &source))
+                std::str::from_utf8(&bytes).is_ok_and(|text| owned_by(text, source))
             });
         if !is_owned {
             return Err(output_collision(&path));
         }
     }
-    let stale = stale_skills(out, &source, &skills)?;
+    let stale = stale_skills(out, source, &skills)?;
     let mut written = Vec::new();
     for (skill, _) in skills {
         let dir = out.join(&skill.name);
