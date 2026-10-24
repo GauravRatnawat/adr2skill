@@ -53,6 +53,22 @@ Use `includes: auto`, empty dependencies, scripts for build and check. Source is
 
 Run actual `apm run build`, `apm run check`, `apm pack --offline`, then install packed bundle into isolated consumer with `--target claude,codex`. Confirm three skills plus metadata preserved. Let APM generate lockfile; never hand edit it. Explain source freshness separate from APM lock integrity. Record exact tested version and commands. Commit sample and docs.
 
+## Progress
+
+Task 1 complete: `9cc5b18` RED, `133e73e` GREEN. Source metadata regression pass.
+
+Task 2 complete: `73ee6d7` RED, `854cc2f` GREEN. Check lifecycle regression pass.
+
+Task 3 complete: `02bed40` RED, `1a6f1f5` GREEN for edits. `d58f4e3` RED, `959f91c` GREEN for links. All 31 tests pass.
+
+Task 4 complete: `8b51354`. Real APM sample build/check/pack, isolated bundle install, manifest install, frozen install, audit pass. See `validation/apm.md`.
+
+Ruling: check flags any source byte drift, including dropped history. Source hash then stays exact; cost is extra rebuild for prose-only edits.
+
+Ruling: keep canonical-folder ownership to preserve current safe overwrite rules. Source metadata portable, ownership local. Cost is manual move-aside when rebuilding copied output in new checkout.
+
+Ruling: use tested manifest dependency flow for locked installs. APM 0.30.0 local-only plugin bundle lacked embedded lock despite success message. Bundle route stays documented with warning, not claimed as locked.
+
 ## Final gate
 
 Run build, cargo check, fmt, clippy, full tests, diff check. Coverage remains unmeasured because tool install was blocked earlier. Fresh reviewer checks changes since `dd761af`, especially source drift, edits, links, APM install. Fix important findings through RED then GREEN. Push existing private feature branch. No merge or visibility change.
