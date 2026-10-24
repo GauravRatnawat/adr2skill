@@ -95,7 +95,7 @@ cargo test
 cargo build --release
 ```
 
-Tests cover conversion, status forms, collisions, owned output cleanup, symlink refusal, eval validation, score errors, and large model pipes. Live eval opt in. Unit tests need no model login.
+31 tests cover conversion, source metadata, read-only drift checks, status forms, collisions, owned output cleanup, symlink refusal, eval validation, score errors, and large model pipes. [APM install and freshness proof](validation/apm.md) records real package checks and version limits. Live eval opt in. Unit tests need no model login.
 
 ## License
 
