@@ -20,6 +20,28 @@ fn check(adrs: &Path, out: &Path) -> (i32, String) {
 }
 
 #[test]
+fn check_flags_edited_retired_output() {
+    let root = std::env::temp_dir().join(format!("adr2skill-edited-{}", std::process::id()));
+    let (adrs, out) = (root.join("adr"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    let source = adrs.join("0001.md");
+    fs::write(&source, ADR).unwrap();
+    adr2skill::build_dir(&adrs, &out).unwrap();
+    let target = out.join("json/SKILL.md");
+    let edited = fs::read_to_string(&target)
+        .unwrap()
+        .replace("Use JSON.", "Use XML.");
+    fs::write(&target, &edited).unwrap();
+    assert_eq!(check(&adrs, &out), (1, "edited json\n".into()));
+    fs::remove_file(source).unwrap();
+    fs::create_dir_all(out.join("other")).unwrap();
+    fs::write(out.join("other/SKILL.md"), "Hand skill.\n").unwrap();
+    assert_eq!(check(&adrs, &out), (1, "edited json\n".into()));
+    assert_eq!(fs::read_to_string(&target).unwrap(), edited);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn check_reports_source_drift_without_writes() {
     let root = std::env::temp_dir().join(format!("adr2skill-check-{}", std::process::id()));
     let (adrs, out) = (root.join("adr"), root.join("skills"));
