@@ -121,6 +121,12 @@ fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
 
 fn source_id(adr_dir: &Path, source: Option<&str>) -> io::Result<String> {
     if let Some(name) = source {
+        if name.trim().is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "source name empty",
+            ));
+        }
         return Ok(format!(
             "named-{}",
             name.bytes()
