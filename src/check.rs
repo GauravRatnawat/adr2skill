@@ -1,6 +1,6 @@
 use std::{fs, io, path::Path};
 
-use crate::{prepare, source_id, stale_skills};
+use crate::{owned_by, prepare, source_id};
 
 /// Check local source drift. No writes.
 pub fn check_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
@@ -10,10 +10,11 @@ pub fn check_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
     for (skill, _) in &skills {
         let path = out.join(&skill.name).join("SKILL.md");
         match fs::read_to_string(&path) {
+            Ok(text) if !owned_by(&text, &source) => {
+                drift.push(format!("edited {}", skill.name));
+            }
             Ok(text) => {
-                let body = text
-                    .rsplit_once("\n<!-- adr2skill:v1:")
-                    .map_or(text.as_str(), |(body, _)| body);
+                let body = text.rsplit_once("\n<!-- adr2skill:v1:").unwrap().0;
                 if body != skill.markdown {
                     drift.push(format!("stale {}", skill.name));
                 }
@@ -24,14 +25,30 @@ pub fn check_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
             Err(err) => return Err(err),
         }
     }
-    for path in stale_skills(out, &source, &skills)? {
-        let name = path
-            .parent()
-            .unwrap()
-            .file_name()
-            .unwrap()
-            .to_string_lossy();
-        drift.push(format!("retired {name}"));
+    let entries = match fs::read_dir(out) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(drift),
+        Err(err) => return Err(err),
+    };
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !entry.file_type()?.is_dir() || skills.iter().any(|(skill, _)| skill.name == name) {
+            continue;
+        }
+        let text = match fs::read_to_string(entry.path().join("SKILL.md")) {
+            Ok(text) => text,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
+        };
+        if text.contains(&format!("\n<!-- adr2skill:v1:{source}:")) {
+            let state = if owned_by(&text, &source) {
+                "retired"
+            } else {
+                "edited"
+            };
+            drift.push(format!("{state} {name}"));
+        }
     }
     drift.sort();
     Ok(drift)
