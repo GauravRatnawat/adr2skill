@@ -9,7 +9,43 @@ pub fn to_skill(text: &str) -> Option<String> {
         .lines()
         .find_map(|line| line.strip_prefix("# "))
         .unwrap_or("adr");
-    Some(format!("---\nname: {}\n---\n\n{}\n", slug(topic), decision(body)))
+    let decision = decision(body);
+    // ponytail: template description, `eval` will measure whether it fires well enough
+    let description = format!(
+        "Apply when work touches {}. Team decision: {}",
+        topic.to_lowercase(),
+        first_line(decision)
+    );
+    Some(format!(
+        "---\nname: {}\ndescription: {}\n---\n\n{}\n",
+        slug(topic),
+        yaml_quoted(&description),
+        decision
+    ))
+}
+
+fn first_line(section: &str) -> &str {
+    section
+        .lines()
+        .skip(1)
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .unwrap_or("")
+}
+
+/// A YAML double-quoted scalar, so `: ` and quotes inside the text stay valid.
+fn yaml_quoted(text: &str) -> String {
+    let mut out = String::from('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// The frontmatter between leading `---` fences, and the body after it.
