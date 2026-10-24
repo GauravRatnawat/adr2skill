@@ -54,18 +54,16 @@ fn evaluate_scores_each_answer_and_lists_misses() {
 }
 
 #[test]
-fn evaluate_finds_skill_name_inside_a_chatty_reply() {
+fn evaluate_rejects_replies_that_do_not_name_one_exact_choice() {
     use adr2skill::eval::evaluate;
 
     let skills = vec![("use-postgresql".to_string(), "\"db\"".to_string())];
-    let cases = parse_cases("use-postgresql: add an invoices table\n").unwrap();
+    let cases = parse_cases("none: fix spelling\n").unwrap();
 
-    let report = evaluate(&skills, &cases, |_: &str| {
-        Ok("I would load **use-postgresql** because it covers databases.".to_string())
-    })
-    .unwrap();
-
-    assert_eq!(report.passed, 1, "{:?}", report.misses);
+    for reply in ["", "unknown-skill", "API error", "Do not load use-postgresql", "none or use-postgresql"] {
+        let result = evaluate(&skills, &cases, |_| Ok(reply.to_string()));
+        assert!(result.is_err(), "bad reply accepted: {reply:?}");
+    }
 }
 
 #[test]
