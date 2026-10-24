@@ -92,6 +92,34 @@ adr2skill check /path/to/adrs .apm/skills --source team/architecture
 
 Choose unique name per source set; do not include commit SHA or local path. Name keeps output ownership portable; it does not fetch source or pin source revision. Record reviewed source and generator commits in sync tooling. Blank names fail. Output made without `--source` needs manual move-aside before switching to named ownership. Same applies to older unmarked output. Missing or changed marker can prevent tracking retired files. Check sees local source only.
 
+## GitHub Action
+
+After source and target checkouts, one step builds generator and updates skills:
+
+```yaml
+- uses: GauravRatnawat/adr2skill@FULL_REVIEWED_COMMIT_SHA
+  with:
+    source-directory: adr-source/adr
+    skills-directory: .apm/skills
+    source-id: team/architecture
+```
+
+Action sets up Rust, builds locked generator, then runs build and check. No model or APM needed for plain conversion. Changes stay in runner workspace; caller handles PR or artifact upload.
+
+Project with custom provenance or package rules can supply trusted adapter:
+
+```yaml
+- uses: GauravRatnawat/adr2skill@FULL_REVIEWED_COMMIT_SHA
+  with:
+    source-directory: adr-source
+    adapter: scripts/sync_adrs.py
+    repository-directory: .
+```
+
+Adapter receives `--upstream`, `--repo`, `--generator`, `--generator-revision`; action runs it once for sync and once with `--check`, then runs `apm run check` in target repo. Adapter mode sets up APM 0.30.0. Use full action commit SHA so adapter can record generator pin. For local action path, pass `generator-revision` explicitly. Runner needs Bash and Python 3 in adapter mode.
+
+Private GitHub action access must allow caller repo. Private action under different owner may require authenticated checkout followed by `uses: ./adr2skill`; action cannot use input token to grant access to its own download. Keep repo private until sharing policy chosen.
+
 ## Use in agent-control with APM
 
 Generic example: project named `agent-control`, proposed package `engineering`. Follow your project's own authoring, licence and release rules.
