@@ -74,9 +74,17 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
             .file_stem()
             .map(|s| s.to_string_lossy())
             .unwrap_or_default();
-        let Some(skill) = convert(&fs::read_to_string(&path)?, &stem) else {
+        let text = fs::read_to_string(&path)?;
+        let Some(mut skill) = convert(&text, &stem) else {
             continue;
         };
+        let metadata = format!(
+            "\nmetadata:\n  adr2skill-source: {}\n  adr2skill-source-hash: \"fnv1a64:{:016x}\"\n  adr2skill-generator: \"{}\"\n---\n",
+            yaml_quoted(&path.file_name().unwrap().to_string_lossy()),
+            checksum(&text),
+            env!("CARGO_PKG_VERSION")
+        );
+        skill.markdown = skill.markdown.replacen("\n---\n", &metadata, 1);
         if let Some((_, first)) = skills.iter().find(|(s, _)| s.name == skill.name) {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
