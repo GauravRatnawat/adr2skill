@@ -58,3 +58,14 @@ fn accepted_madr_keeps_decision_and_drops_history() {
     assert!(!skill.contains("Long history"));
     assert!(!skill.contains("More history"));
 }
+
+#[test]
+fn description_names_topic_and_choice() {
+    let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill");
+
+    assert!(skill.contains(concat!(
+        "\ndescription: \"Apply when work touches use json for service payloads.",
+        r#" Team decision: Chosen option: \"JSON\", because every client parses it.""#,
+        "\n"
+    )));
+}
