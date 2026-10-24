@@ -76,7 +76,13 @@ fn evaluate_rejects_replies_that_do_not_name_one_exact_choice() {
 fn eval_rejects_empty_cases_and_unknown_expected_skills_before_model_calls() {
     use adr2skill::eval::evaluate;
     let skills = vec![("logs".into(), "logs".into())];
-    for cases in [vec![], vec![Case { expect: Some("typo".into()), prompt: "add log".into() }]] {
+    for cases in [
+        vec![],
+        vec![Case {
+            expect: Some("typo".into()),
+            prompt: "add log".into(),
+        }],
+    ] {
         let result = evaluate(&skills, &cases, |_| panic!("bad cases must fail first"));
         assert!(result.is_err());
     }

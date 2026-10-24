@@ -10,7 +10,8 @@ pub struct Case {
 /// One `expected-skill: prompt` per line; `none:` for prompts that should load no skill.
 /// Blank lines and `#` comments are skipped.
 pub fn parse_cases(text: &str) -> Result<Vec<Case>, String> {
-    text.lines()
+    let cases: Vec<Case> = text
+        .lines()
         .enumerate()
         .map(|(i, line)| (i + 1, line.trim()))
         .filter(|(_, line)| !line.is_empty() && !line.starts_with('#'))
@@ -19,12 +20,19 @@ pub fn parse_cases(text: &str) -> Result<Vec<Case>, String> {
                 .split_once(':')
                 .ok_or(format!("line {number}: expected `skill-name: prompt`"))?;
             let expect = expect.trim();
+            if expect.is_empty() || prompt.trim().is_empty() {
+                return Err(format!("line {number}: skill and prompt both needed"));
+            }
             Ok(Case {
                 expect: (expect != "none").then(|| expect.to_string()),
                 prompt: prompt.trim().to_string(),
             })
         })
-        .collect()
+        .collect::<Result<_, _>>()?;
+    if cases.is_empty() {
+        return Err("need at least one eval case".into());
+    }
+    Ok(cases)
 }
 
 #[derive(Debug, PartialEq)]
@@ -41,6 +49,20 @@ pub fn evaluate(
     cases: &[Case],
     mut ask: impl FnMut(&str) -> std::io::Result<String>,
 ) -> std::io::Result<Report> {
+    if cases.is_empty()
+        || cases.iter().any(|case| {
+            case.prompt.trim().is_empty()
+                || case
+                    .expect
+                    .as_ref()
+                    .is_some_and(|expected| !skills.iter().any(|(name, _)| name == expected))
+        })
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "need valid cases with known skill names",
+        ));
+    }
     let catalogue: String = skills
         .iter()
         .map(|(name, description)| format!("- {name}: {description}\n"))
