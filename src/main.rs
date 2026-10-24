@@ -76,12 +76,15 @@ fn ask_model(ask: &str, prompt: &str) -> io::Result<String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    child
-        .stdin
-        .take()
-        .expect("stdin is piped")
-        .write_all(prompt.as_bytes())?;
-    let output = child.wait_with_output()?;
+    let mut stdin = child.stdin.take().expect("stdin piped");
+    let prompt = prompt.to_owned();
+    let writer = std::thread::spawn(move || stdin.write_all(prompt.as_bytes()));
+    let output = child.wait_with_output();
+    let sent = writer
+        .join()
+        .map_err(|_| io::Error::other("prompt writer failed"))?;
+    let output = output?;
+    sent?;
     if !output.status.success() {
         return Err(io::Error::other(format!(
             "exited with {}: {}",
