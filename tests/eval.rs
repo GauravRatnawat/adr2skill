@@ -52,3 +52,18 @@ fn evaluate_scores_each_answer_and_lists_misses() {
     );
     assert!(seen[0].contains("use-postgresql: \"Apply when work touches databases.\""));
 }
+
+#[test]
+fn evaluate_finds_skill_name_inside_a_chatty_reply() {
+    use adr2skill::eval::evaluate;
+
+    let skills = vec![("use-postgresql".to_string(), "\"db\"".to_string())];
+    let cases = parse_cases("use-postgresql: add an invoices table\n").unwrap();
+
+    let report = evaluate(&skills, &cases, |_: &str| {
+        Ok("I would load **use-postgresql** because it covers databases.".to_string())
+    })
+    .unwrap();
+
+    assert_eq!(report.passed, 1, "{:?}", report.misses);
+}
