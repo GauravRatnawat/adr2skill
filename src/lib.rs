@@ -22,7 +22,7 @@ pub fn to_skill(text: &str) -> Option<Skill> {
 /// `fallback_name` is used when the title has no ASCII letters or digits to slug.
 fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     let (meta, body) = split_frontmatter(text);
-    let status = status(meta);
+    let status = status(meta).or_else(|| status(body)).unwrap_or_default();
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
         return None;
     }
@@ -121,11 +121,12 @@ fn split_frontmatter(text: &str) -> (&str, &str) {
         .unwrap_or(("", text))
 }
 
-fn status(meta: &str) -> &str {
-    meta.lines()
-        .find_map(|line| line.strip_prefix("status:"))
-        .map(str::trim)
-        .unwrap_or("")
+/// The first `status:` line, lowercased. Accepts YAML (`status: x`) and list items (`* Status: x`).
+fn status(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let line = line.trim_start_matches(['*', '-', ' ']).to_lowercase();
+        line.strip_prefix("status:").map(|s| s.trim().to_string())
+    })
 }
 
 /// The Decision Outcome section, its `###` subsections included, up to the next `##` heading.
