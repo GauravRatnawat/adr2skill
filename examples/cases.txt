@@ -1,0 +1,13 @@
+# Six positive and six negative cases. One task, one choice.
+use-postgresql-for-service-data: Add an invoices table and a migration.
+use-postgresql-for-service-data: Save an order and its items in one atomic transaction.
+return-problem-details-for-http-errors: Map invalid request fields to our HTTP error response.
+return-problem-details-for-http-errors: Our REST endpoint returns 500 with a plain string. Give clients a shared error shape.
+write-structured-json-logs: Add a request identifier to each log event.
+write-structured-json-logs: Replace plain text logger output with fields our log search can index.
+none: Fix spelling in our README.
+none: Change the home page button from blue to green.
+none: Tune a CSS grid for phone width.
+none: Update the project license year.
+none: Write a poem about clouds.
+none: Rename a local variable in a pure arithmetic helper.

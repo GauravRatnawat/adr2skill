@@ -7,3 +7,4 @@ license = "MIT"
 repository = "https://github.com/GauravRatnawat/adr2skill"
 
 [dependencies]
+shlex = "2.0.1"

@@ -1,8 +1,15 @@
-use std::{fs, io, path::Path};
+mod check;
+pub mod eval;
+pub use check::check_dir;
 
-const DECISION_HEADING: &str = "## Decision Outcome";
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
+
 /// Statuses whose decision an agent must not follow.
 const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
+const MAX_SKILL_NAME_LEN: usize = 64;
 
 #[derive(Debug, PartialEq)]
 pub struct Skill {
@@ -13,23 +20,35 @@ pub struct Skill {
 }
 
 pub fn to_skill(text: &str) -> Option<Skill> {
+    convert(text, "adr")
+}
+
+/// `fallback_name` is used when the title has no ASCII letters or digits to slug.
+fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     let (meta, body) = split_frontmatter(text);
-    let status = status(meta);
+    let status = status(meta)
+        .or_else(|| body_status(body))
+        .unwrap_or_default();
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
         return None;
     }
     let topic = body
         .lines()
         .find_map(|line| line.strip_prefix("# "))
+        .map(strip_number)
         .unwrap_or("adr");
     let decision = decision(body);
+    let decision = decision.as_str();
     // ponytail: template description, `eval` will measure whether it fires well enough
     let description = format!(
         "Apply when work touches {}. Team decision: {}",
         topic.to_lowercase(),
         first_line(decision)
     );
-    let name = slug(topic);
+    let name = Some(slug(topic))
+        .filter(|name| !name.is_empty())
+        .or_else(|| Some(slug(fallback_name)).filter(|name| !name.is_empty()))
+        .unwrap_or_else(|| "adr".to_string());
     let markdown = format!(
         "---\nname: {name}\ndescription: {}\n---\n\n{decision}\n",
         yaml_quoted(&description)
@@ -39,31 +58,170 @@ pub fn to_skill(text: &str) -> Option<Skill> {
 
 /// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
 pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
+    match fs::symlink_metadata(out) {
+        Ok(meta) if !meta.is_dir() => return Err(output_collision(out)),
+        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+        _ => {}
+    }
+    let skills = prepare(adr_dir)?;
+    let source = source_id(adr_dir)?;
+    write_skills(out, &source, skills)
+}
+
+fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     let mut paths: Vec<_> = fs::read_dir(adr_dir)?
         .map(|entry| entry.map(|e| e.path()))
         .collect::<io::Result<_>>()?;
     paths.retain(|p| p.extension().is_some_and(|ext| ext == "md"));
     paths.sort();
 
-    let mut written = Vec::new();
+    // Convert everything before writing anything, so a clash leaves the output untouched.
+    let mut skills: Vec<(Skill, PathBuf)> = Vec::new();
     for path in paths {
-        let Some(skill) = to_skill(&fs::read_to_string(&path)?) else {
+        let stem = path
+            .file_stem()
+            .map(|s| s.to_string_lossy())
+            .unwrap_or_default();
+        let text = fs::read_to_string(&path)?;
+        let Some(mut skill) = convert(&text, &stem) else {
             continue;
         };
+        let metadata = format!(
+            "\nmetadata:\n  adr2skill-source: {}\n  adr2skill-source-hash: \"fnv1a64:{:016x}\"\n  adr2skill-generator: \"{}\"\n---\n",
+            yaml_quoted(&path.file_name().unwrap().to_string_lossy()),
+            checksum(&text),
+            env!("CARGO_PKG_VERSION")
+        );
+        skill.markdown = skill.markdown.replacen("\n---\n", &metadata, 1);
+        if let Some((_, first)) = skills.iter().find(|(s, _)| s.name == skill.name) {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!(
+                    "{} and {} both become skill `{}`; give one a different title",
+                    first.display(),
+                    path.display(),
+                    skill.name
+                ),
+            ));
+        }
+        skills.push((skill, path));
+    }
+
+    Ok(skills)
+}
+
+fn source_id(adr_dir: &Path) -> io::Result<String> {
+    Ok(fs::canonicalize(adr_dir)?
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}
+
+fn write_skills(
+    out: &Path,
+    source: &str,
+    skills: Vec<(Skill, PathBuf)>,
+) -> io::Result<Vec<String>> {
+    for (skill, _) in &skills {
+        let dir = out.join(&skill.name);
+        match fs::symlink_metadata(&dir) {
+            Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err(output_collision(&dir)),
+        }
+        let path = dir.join("SKILL.md");
+        let is_owned = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file())
+            && fs::read(&path).is_ok_and(|bytes| {
+                std::str::from_utf8(&bytes).is_ok_and(|text| owned_by(text, source))
+            });
+        if !is_owned {
+            return Err(output_collision(&path));
+        }
+    }
+    let stale = stale_skills(out, source, &skills)?;
+    let mut written = Vec::new();
+    for (skill, _) in skills {
         let dir = out.join(&skill.name);
         fs::create_dir_all(&dir)?;
-        fs::write(dir.join("SKILL.md"), skill.markdown)?;
+        let markdown = format!(
+            "{}\n<!-- adr2skill:v1:{}:{:016x} -->\n",
+            skill.markdown,
+            source,
+            checksum(&skill.markdown)
+        );
+        fs::write(dir.join("SKILL.md"), markdown)?;
         written.push(skill.name);
+    }
+    for path in stale {
+        fs::remove_file(&path)?;
+        let dir = path.parent().expect("skill has parent");
+        if fs::read_dir(dir)?.next().is_none() {
+            fs::remove_dir(dir)?;
+        }
     }
     Ok(written)
 }
 
+fn output_collision(path: &Path) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!("{} not untouched skill from this source", path.display()),
+    )
+}
+
+fn checksum(text: &str) -> u64 {
+    text.bytes().fold(0xcbf29ce484222325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+    })
+}
+
+fn owned_by(markdown: &str, source: &str) -> bool {
+    let Some((body, marker)) = markdown.rsplit_once("\n<!-- adr2skill:v1:") else {
+        return false;
+    };
+    marker == format!("{source}:{:016x} -->\n", checksum(body))
+}
+
+fn stale_skills(out: &Path, source: &str, skills: &[(Skill, PathBuf)]) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(out) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(err),
+    };
+    let mut stale = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir()
+            || skills
+                .iter()
+                .any(|(skill, _)| entry.file_name() == skill.name.as_str())
+        {
+            continue;
+        }
+        let path = entry.path().join("SKILL.md");
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_file() => {}
+            Ok(_) => continue,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
+        }
+        let bytes = fs::read(&path)?;
+        if std::str::from_utf8(&bytes).is_ok_and(|text| owned_by(text, source)) {
+            stale.push(path);
+        }
+    }
+    Ok(stale)
+}
+
+/// The first line of prose, skipping headings and blank lines.
 fn first_line(section: &str) -> &str {
     section
         .lines()
-        .skip(1)
         .map(str::trim)
-        .find(|line| !line.is_empty())
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
         .unwrap_or("")
 }
 
@@ -83,36 +241,108 @@ fn yaml_quoted(text: &str) -> String {
 }
 
 /// The frontmatter between leading `---` fences, and the body after it.
-fn split_frontmatter(text: &str) -> (&str, &str) {
+pub(crate) fn split_frontmatter(text: &str) -> (&str, &str) {
     text.strip_prefix("---\n")
         .and_then(|rest| rest.split_once("\n---\n"))
         .unwrap_or(("", text))
 }
 
-fn status(meta: &str) -> &str {
-    meta.lines()
-        .find_map(|line| line.strip_prefix("status:"))
-        .map(str::trim)
-        .unwrap_or("")
+/// The first `status:` line, lowercased. Accepts YAML (`status: x`) and list items (`* Status: x`).
+fn status(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let line = line.trim_start_matches(['*', '-', ' ']).to_lowercase();
+        line.strip_prefix("status:").map(normalized_status)
+    })
 }
 
-/// The Decision Outcome section, its `###` subsections included, up to the next `##` heading.
-fn decision(body: &str) -> &str {
-    let Some(start) = body.find(DECISION_HEADING) else {
-        return body.trim();
-    };
-    let section = &body[start..];
-    let end = section[DECISION_HEADING.len()..]
+fn normalized_status(text: &str) -> String {
+    text.trim().trim_start_matches(['\'', '"']).to_lowercase()
+}
+
+fn body_status(body: &str) -> Option<String> {
+    let mut fence: Option<(u8, usize)> = None;
+    let mut in_status = false;
+    let mut in_header = true;
+    let mut header_status = None;
+    for line in body.lines().map(str::trim) {
+        let marker = line.as_bytes().first().copied().unwrap_or_default();
+        let count = line.bytes().take_while(|byte| *byte == marker).count();
+        if let Some((open, length)) = fence {
+            if marker == open && count >= length && line[count..].trim().is_empty() {
+                fence = None;
+            }
+            continue;
+        }
+        if matches!(marker, b'`' | b'~') && count >= 3 {
+            fence = Some((marker, count));
+            continue;
+        }
+        if line.starts_with("## ") {
+            in_header = false;
+            in_status = line == "## Status";
+            continue;
+        }
+        if in_status && !line.is_empty() && !line.starts_with('#') {
+            return Some(normalized_status(line));
+        }
+        if in_header && header_status.is_none() {
+            header_status = status(line);
+        }
+    }
+    header_status
+}
+
+/// The text under `heading` (heading line included), up to the next `##` heading.
+fn section<'a>(body: &'a str, heading: &str) -> Option<&'a str> {
+    let start = body.match_indices(heading).map(|(i, _)| i).find(|&i| {
+        (i == 0 || body[..i].ends_with('\n')) && body[i + heading.len()..].starts_with(['\n', '\r'])
+    })?;
+    let rest = &body[start..];
+    let end = rest[heading.len()..]
         .find("\n## ")
-        .map_or(section.len(), |i| i + DECISION_HEADING.len());
-    section[..end].trim()
+        .map_or(rest.len(), |i| i + heading.len());
+    Some(rest[..end].trim())
+}
+
+/// MADR `## Decision Outcome` (with its `###` subsections), else Nygard `## Decision` plus
+/// `## Consequences`, else the Y-statement paragraph, else the whole body.
+fn decision(body: &str) -> String {
+    if let Some(outcome) = section(body, "## Decision Outcome") {
+        return outcome.to_string();
+    }
+    match section(body, "## Decision") {
+        Some(decision) => match section(body, "## Consequences") {
+            Some(consequences) => format!("{decision}\n\n{consequences}"),
+            None => decision.to_string(),
+        },
+        None => y_statement(body).unwrap_or(body.trim()).to_string(),
+    }
+}
+
+/// The paragraph shaped "In the context of ..., facing ..., we decided for ...".
+fn y_statement(body: &str) -> Option<&str> {
+    body.split("\n\n")
+        .map(str::trim)
+        .find(|p| p.to_lowercase().contains("we decided for"))
+}
+
+/// `2. Use PostgreSQL` becomes `Use PostgreSQL`; `2FA for admins` stays as is.
+fn strip_number(title: &str) -> &str {
+    let rest = title.trim_start_matches(|c: char| c.is_ascii_digit());
+    match rest.strip_prefix(". ") {
+        Some(stripped) if rest.len() < title.len() => stripped,
+        _ => title,
+    }
 }
 
 fn slug(title: &str) -> String {
-    title
+    let name = title
         .to_lowercase()
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
-        .join("-")
+        .join("-");
+    name[..name.len().min(MAX_SKILL_NAME_LEN)]
+        .trim_end_matches('-')
+        .to_string()
 }

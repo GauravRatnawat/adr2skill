@@ -1,0 +1,12 @@
+name: adr2skill-example
+version: 0.1.0
+description: Skills from sample ADRs.
+author: GauravRatnawat
+license: MIT
+dependencies:
+  apm: []
+  mcp: []
+includes: auto
+scripts:
+  build: cargo run --manifest-path ../../Cargo.toml -- build ../adr .apm/skills
+  check: cargo run --manifest-path ../../Cargo.toml -- check ../adr .apm/skills

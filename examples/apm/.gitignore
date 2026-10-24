@@ -1,0 +1,7 @@
+.apm/skills/
+build/
+apm.lock.yaml
+apm_modules/
+.agents/
+.claude/
+.codex/
