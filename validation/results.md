@@ -27,7 +27,7 @@ Built three skills from `examples/adr`, unchanged template descriptions. Ran `ad
 
 First pass: **12/12**. Positive recall: **6/6**. Negative skips: **6/6**.
 
-Repeated same 12 cases against final release binary after all fixes: **12/12** again. Across both passes: **24/24**, model unchanged. Total routing cost reported **$0.331184**. Same cases reused; second run checks final binary, not a separate holdout set. Build, fmt, clippy, and all **26 tests** pass. Final code reviews found no high blockers in trusted local CLI scope. Coverage percent not measured; tool install blocked by automatic approval review.
+Repeated same 12 cases against final release binary after all fixes: **12/12** again. Across both passes: **24/24**, model unchanged. Total routing cost reported **$0.331184**. Same cases reused; second run checks final binary, not a separate holdout set. Build, fmt, clippy, and all **27 tests** pass. Follow up quoted-command fix adds real model smoke through executable path containing spaces: **1/1 pass**. Regression also checks quoted args, empty args, and literal shell text. Separate from 24-case routing total above. Final code reviews found no high blockers in trusted local CLI scope. Coverage percent not measured; tool install blocked by automatic approval review.
 
 ## Actual agent smoke
 

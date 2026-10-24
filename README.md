@@ -55,7 +55,7 @@ none: Fix README spelling.
 
 Model command gets prompt on stdin. Must return exactly one known skill name or `none`; surrounding quotes or backticks accepted. Eval prints misses and score. Exit 0 means all cases pass. Exit 1 means miss, invalid reply, bad input, or model error. Usage error exits 2. Empty cases, unknown expected names, empty or broken skill catalogues fail before calls.
 
-Default command: `claude -p`. Use wrapper above for isolated calls with tools, hooks, and external MCP config disabled. Model login still needed. Calls can cost money. `--ask` splits command on whitespace, no shell expansion. Use wrapper for complex arguments. Model command must terminate; caller should set timeout for unattended runs.
+Default command: `claude -p`. Use wrapper above for isolated calls with tools, hooks, and external MCP config disabled. Model login still needed. Calls can cost money. `--ask` supports single quotes, double quotes, escaped spaces, and empty quoted args. Program runs directly; no shell expansion. Example: `--ask "'/path with spaces/model' --label 'two words'"`. Bad quotes fail with clear error. Model command must terminate; caller should set timeout for unattended runs.
 
 Eval checks **routing choice from names and descriptions**. It does not prove agents obey every decision or replace lint, tests, or code review. One task expects one skill. Tests below report measured sample results, no claim for all models or repos.
 
