@@ -14,6 +14,105 @@ cargo install --path .
 cargo install --git https://github.com/GauravRatnawat/adr2skill
 ```
 
+## Convert local ADRs
+
+Install CLI from this checkout first:
+
+```bash
+cargo install --path .
+```
+
+Then run from project where agent will work. Replace `/path/to/local-adrs` with folder holding ADR Markdown files:
+
+```bash
+cd /path/to/my-project
+adr2skill build /path/to/local-adrs .claude/skills
+adr2skill check /path/to/local-adrs .claude/skills
+```
+
+Claude Code finds generated project skills under `.claude/skills`. For Codex, use `.agents/skills` instead. Restart agent session after build so it sees new skills. Ask relevant task, such as `Read applicable architecture skills, then plan database migration.` Agent chooses skills from names and descriptions; no promise every task loads one.
+
+Input scan reads only immediate `*.md` files. No recursive scan. Point at actual ADR folder, not repo root. Keep index, README and template files outside input folder; CLI treats ordinary Markdown as active input too. Review generated decisions before use. Edit ADR, then rebuild; direct skill edits block safe rebuild.
+
+## Convert ADRs from GitHub
+
+CLI takes local folders, not GitHub URLs. Clone source repo first. Replace uppercase placeholders with real repo, reviewed commit SHA, and ADR subfolder:
+
+```bash
+git clone https://github.com/YOUR_ORG/YOUR_ADR_REPO.git adr-source
+git -C adr-source checkout REVIEWED_COMMIT_SHA
+
+adr2skill build adr-source/docs/adr /path/to/my-project/.claude/skills
+adr2skill check adr-source/docs/adr /path/to/my-project/.claude/skills
+```
+
+Private source repo needs your Git read access. Generator runs offline after clone. Keep source checkout at same path for later rebuilds. Record source URL and reviewed commit in your project; generated metadata records ADR filename and hash, not remote URL or Git commit. Review source terms before sharing generated skills.
+
+To review upstream change, fetch and switch same checkout to next reviewed commit:
+
+```bash
+git -C adr-source fetch origin
+git -C adr-source checkout NEXT_REVIEWED_COMMIT_SHA
+adr2skill check adr-source/docs/adr /path/to/my-project/.claude/skills
+```
+
+Drift makes check exit 1. Review changed ADRs, then run same `build` command again. Build updates intact generated skills and removes intact retired skills. Keep expected drift check separate from shell chain using `&&`, since exit 1 would stop rebuild. No automatic fetch, watcher, or remote update by CLI.
+
+## Use in agent-control
+
+Example below uses project named `agent-control` and proposed package named `engineering`. Paths and manifest are generic examples. Follow your project's own package, authoring, licence, and release rules.
+
+From your checkout, set source ADR folder. Source can live in same repo, separate local folder, or GitHub checkout made above. `docs/adr` below is example path:
+
+```bash
+cd /path/to/agent-control
+ADR_DIR="$PWD/docs/adr"
+# Or: ADR_DIR="/path/to/adr-source/docs/adr"
+
+adr2skill build "$ADR_DIR" packages/engineering/.apm/skills
+adr2skill check "$ADR_DIR" packages/engineering/.apm/skills
+```
+
+For new package, create `packages/engineering/apm.yml`. Replace author, version and licence with values fit for your source:
+
+```yaml
+name: engineering-skills
+version: 0.1.0
+description: Architecture rules for code work.
+author: YOUR_ORG
+license: MIT
+includes: auto
+dependencies:
+  apm: []
+  mcp: []
+```
+
+MIT above is example, not permission to relicense source ADRs. Source terms must allow chosen package licence. Generator's custom ADR fields do not replace your project's provenance rules. Review generated descriptions and decisions against project authoring rules. Hand edits need manual merge on later rebuild; unchanged-output check will flag them.
+
+Generate package lockfile through APM:
+
+```bash
+cd packages/engineering
+apm install --target claude,codex
+```
+
+Review generated `.apm/skills`, package manifest and APM-generated lockfile. Run your project's validation, then submit through normal PR and release flow. Include source ADRs if they belong in same repo. Keep generated marketplace output under your existing release tooling.
+
+For local consumer smoke before merge, add source package to consumer project's `apm.yml`, then install:
+
+```yaml
+dependencies:
+  apm:
+    - /absolute/path/to/agent-control/packages/engineering
+```
+
+```bash
+apm install --target claude,codex
+apm install --frozen --target claude,codex
+```
+
+Merge dependency entry into existing manifest; keep other entries. Consumer gets Claude skills under `.claude/skills` and shared Codex skills under `.agents/skills`. Run ADR freshness check in source checkout, rebuild and review there, then update consumer package. For team use, install reviewed package through your project's chosen distribution flow. Installing adr2skill alone does not install your team's skills.
+
 ## Build
 
 ```bash
