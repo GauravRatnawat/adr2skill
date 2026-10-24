@@ -2,7 +2,15 @@ const DECISION_HEADING: &str = "## Decision Outcome";
 /// Statuses whose decision an agent must not follow.
 const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
 
-pub fn to_skill(text: &str) -> Option<String> {
+#[derive(Debug, PartialEq)]
+pub struct Skill {
+    /// Directory name and frontmatter `name`, slugged from the ADR title.
+    pub name: String,
+    /// Full `SKILL.md` content.
+    pub markdown: String,
+}
+
+pub fn to_skill(text: &str) -> Option<Skill> {
     let (meta, body) = split_frontmatter(text);
     let status = status(meta);
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
@@ -19,12 +27,12 @@ pub fn to_skill(text: &str) -> Option<String> {
         topic.to_lowercase(),
         first_line(decision)
     );
-    Some(format!(
-        "---\nname: {}\ndescription: {}\n---\n\n{}\n",
-        slug(topic),
-        yaml_quoted(&description),
-        decision
-    ))
+    let name = slug(topic);
+    let markdown = format!(
+        "---\nname: {name}\ndescription: {}\n---\n\n{decision}\n",
+        yaml_quoted(&description)
+    );
+    Some(Skill { name, markdown })
 }
 
 fn first_line(section: &str) -> &str {

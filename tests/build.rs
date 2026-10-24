@@ -58,7 +58,7 @@ fn rejected_or_deprecated_madr_produces_no_skill() {
 
 #[test]
 fn accepted_madr_keeps_decision_and_drops_history() {
-    let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill");
+    let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill").markdown;
 
     assert!(skill.starts_with("---\nname: use-json-for-service-payloads\n"));
     assert!(skill.contains(r#"Chosen option: "JSON""#));
@@ -69,7 +69,7 @@ fn accepted_madr_keeps_decision_and_drops_history() {
 
 #[test]
 fn description_names_topic_and_choice() {
-    let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill");
+    let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill").markdown;
 
     assert!(skill.contains(concat!(
         "\ndescription: \"Apply when work touches use json for service payloads.",
