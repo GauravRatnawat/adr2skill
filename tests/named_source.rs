@@ -11,6 +11,23 @@ fn run(command: &str, input: &Path, out: &Path, source: &str) -> std::process::O
 }
 
 #[test]
+fn blank_source_names_fail_without_output_changes() {
+    let root = std::env::temp_dir().join(format!("adr2skill-blank-source-{}", std::process::id()));
+    let input = root.join("adr");
+    let out = root.join("skills");
+    fs::create_dir_all(&input).unwrap();
+    fs::write(input.join("0001.md"), "# JSON\n\nUse JSON.\n").unwrap();
+    for source in ["", "   ", "\n"] {
+        let built = run("build", &input, &out, source);
+        assert_eq!(built.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&built.stderr).contains("source name empty"));
+        assert!(!out.exists());
+        assert_eq!(run("check", &input, &out, source).status.code(), Some(1));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn named_source_survives_checkout_moves_and_retirement() {
     let root = std::env::temp_dir().join(format!("adr2skill-named-{}", std::process::id()));
     let first = root.join("first");
