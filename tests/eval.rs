@@ -26,17 +26,29 @@ fn parse_cases_reads_expected_skill_and_prompt_per_line() {
 fn evaluate_scores_each_answer_and_lists_misses() {
     use adr2skill::eval::evaluate;
 
-    let skills = vec![("use-postgresql".to_string(), "\"Apply when work touches databases.\"".to_string())];
-    let cases = parse_cases("use-postgresql: add an invoices table\nnone: fix a README typo\n").unwrap();
+    let skills = vec![(
+        "use-postgresql".to_string(),
+        "\"Apply when work touches databases.\"".to_string(),
+    )];
+    let cases =
+        parse_cases("use-postgresql: add an invoices table\nnone: fix a README typo\n").unwrap();
     let mut seen = Vec::new();
 
     let report = evaluate(&skills, &cases, |prompt: &str| {
         seen.push(prompt.to_string());
-        Ok(if prompt.contains("invoices") { "`use-postgresql`\n" } else { "use-postgresql" }.to_string())
+        Ok(if prompt.contains("invoices") {
+            "`use-postgresql`\n"
+        } else {
+            "use-postgresql"
+        }
+        .to_string())
     })
     .unwrap();
 
     assert_eq!((report.passed, report.total), (1, 2));
-    assert_eq!(report.misses, vec!["expected none, got use-postgresql: fix a README typo".to_string()]);
+    assert_eq!(
+        report.misses,
+        vec!["expected none, got use-postgresql: fix a README typo".to_string()]
+    );
     assert!(seen[0].contains("use-postgresql: \"Apply when work touches databases.\""));
 }
