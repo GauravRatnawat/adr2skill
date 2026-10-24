@@ -192,6 +192,52 @@ fn build_refuses_existing_skill_collisions_before_any_changes() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn output_symlinks_never_redirect_writes_or_cleanup() {
+    use std::os::unix::fs::symlink;
+    let root = std::env::temp_dir().join(format!("adr2skill-links-{}", std::process::id()));
+    let (adrs, out, link) = (root.join("adr"), root.join("skills"), root.join("link"));
+    fs::create_dir_all(&adrs).unwrap();
+    let source = adrs.join("0001.md");
+    fs::write(&source, ACCEPTED_MADR).unwrap();
+    build_dir(&adrs, &out).unwrap();
+    let target = out.join("use-json-for-service-payloads/SKILL.md");
+    let original = fs::read(&target).unwrap();
+    symlink(&out, &link).unwrap();
+    fs::write(&source, SUPERSEDED_MADR).unwrap();
+    assert!(build_dir(&adrs, &link).is_err());
+    assert_eq!(fs::read(&target).unwrap(), original);
+    fs::write(&source, ACCEPTED_MADR.replace("JSON", "CSV")).unwrap();
+    assert!(build_dir(&adrs, &link).is_err());
+    assert!(!out.join("use-csv-for-service-payloads").exists());
+    fs::remove_file(&link).unwrap();
+
+    let outside = root.join("outside");
+    fs::rename(target.parent().unwrap(), &outside).unwrap();
+    symlink(&outside, target.parent().unwrap()).unwrap();
+    fs::write(&source, ACCEPTED_MADR).unwrap();
+    assert!(build_dir(&adrs, &out).is_err());
+    fs::write(&source, SUPERSEDED_MADR).unwrap();
+    build_dir(&adrs, &out).unwrap();
+    assert_eq!(fs::read(outside.join("SKILL.md")).unwrap(), original);
+    fs::remove_file(target.parent().unwrap()).unwrap();
+    fs::create_dir_all(target.parent().unwrap()).unwrap();
+    symlink(outside.join("SKILL.md"), &target).unwrap();
+    fs::write(&source, ACCEPTED_MADR).unwrap();
+    assert!(build_dir(&adrs, &out).is_err());
+    fs::write(&source, SUPERSEDED_MADR).unwrap();
+    build_dir(&adrs, &out).unwrap();
+    assert!(
+        fs::symlink_metadata(&target)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert_eq!(fs::read(outside.join("SKILL.md")).unwrap(), original);
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn build_dir_refuses_two_adrs_with_the_same_title_and_writes_nothing() {
     let root = std::env::temp_dir().join(format!("adr2skill-dup-{}", std::process::id()));
