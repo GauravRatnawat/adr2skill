@@ -16,6 +16,11 @@ pub struct Skill {
 }
 
 pub fn to_skill(text: &str) -> Option<Skill> {
+    convert(text, "adr")
+}
+
+/// `fallback_name` is used when the title has no ASCII letters or digits to slug.
+fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     let (meta, body) = split_frontmatter(text);
     let status = status(meta);
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
@@ -32,7 +37,9 @@ pub fn to_skill(text: &str) -> Option<Skill> {
         topic.to_lowercase(),
         first_line(decision)
     );
-    let name = slug(topic);
+    let name = Some(slug(topic))
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| slug(fallback_name));
     let markdown = format!(
         "---\nname: {name}\ndescription: {}\n---\n\n{decision}\n",
         yaml_quoted(&description)
@@ -51,7 +58,11 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
     // Convert everything before writing anything, so a clash leaves the output untouched.
     let mut skills: Vec<(Skill, PathBuf)> = Vec::new();
     for path in paths {
-        let Some(skill) = to_skill(&fs::read_to_string(&path)?) else {
+        let stem = path
+            .file_stem()
+            .map(|s| s.to_string_lossy())
+            .unwrap_or_default();
+        let Some(skill) = convert(&fs::read_to_string(&path)?, &stem) else {
             continue;
         };
         if let Some((_, first)) = skills.iter().find(|(s, _)| s.name == skill.name) {
