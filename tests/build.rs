@@ -321,6 +321,25 @@ fn superseded_nygard_status_section_produces_no_skill() {
 }
 
 #[test]
+fn real_adr_status_controls_emission_across_markdown_forms() {
+    let mut cases = Vec::new();
+    for status in ["\"superseded\"", "'rejected'", "\"Deprecated\" # old"] {
+        cases.push((ACCEPTED_MADR.replace("status: accepted", &format!("status: {status}")), false));
+    }
+    cases.push((NYGARD.replace("## Status", "## Status   ").replace("\nAccepted\n", "\nSuperseded\n"), false));
+    for fence in ["```yaml", "~~~yaml"] {
+        let end = &fence[..3];
+        let sample = format!("{fence}\nstatus: accepted\n## Status\nAccepted\n{end}\n");
+        cases.push((NYGARD.replace("Date: 2024-01-01", &sample).replace("\nAccepted\n\n## Context", "\nSuperseded\n\n## Context"), false));
+        cases.push((NYGARD.replace("Long history nobody needs at coding time.", &format!("{fence}\nstatus: superseded\n{end}")), true));
+    }
+    cases.push((NYGARD.replace("Long history nobody needs at coding time.", "status: superseded"), true));
+    for (text, is_active) in cases {
+        assert_eq!(to_skill(&text).is_some(), is_active, "{text}");
+    }
+}
+
+#[test]
 fn accepted_nygard_keeps_decision_and_consequences() {
     let skill = to_skill(NYGARD)
         .expect("accepted Nygard ADR becomes a skill")
