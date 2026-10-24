@@ -64,14 +64,17 @@ fn run_eval(skills_dir: &str, cases_file: &str, ask: &str) -> ExitCode {
     }
 }
 
-/// Run `ask` (split on whitespace, no shell) with `prompt` on stdin; its stdout is the reply.
+/// Parse quotes, run program directly. Feed prompt on stdin, read reply from stdout.
 fn ask_model(ask: &str, prompt: &str) -> io::Result<String> {
-    let mut parts = ask.split_whitespace();
-    let program = parts
-        .next()
+    let parts = shlex::split(ask).ok_or_else(|| {
+        io::Error::new(io::ErrorKind::InvalidInput, "bad quotes in --ask command")
+    })?;
+    let (program, args) = parts
+        .split_first()
+        .filter(|(program, _)| !program.is_empty())
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "empty --ask command"))?;
     let mut child = Command::new(program)
-        .args(parts)
+        .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
