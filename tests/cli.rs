@@ -14,7 +14,11 @@ fn build_command_writes_skills_and_prints_their_names() {
         .output()
         .unwrap();
 
-    assert!(run.status.success(), "{}", String::from_utf8_lossy(&run.stderr));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
     assert_eq!(String::from_utf8_lossy(&run.stdout), "log-as-json\n");
     assert!(out.join("log-as-json/SKILL.md").is_file());
     fs::remove_dir_all(&root).unwrap();
