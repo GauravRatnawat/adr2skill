@@ -72,6 +72,19 @@ fn accepted_madr_keeps_decision_and_drops_history() {
 }
 
 #[test]
+fn long_titles_keep_valid_skill_names_within_limit() {
+    for (title, expected) in [
+        ("A".repeat(80), "a".repeat(64)),
+        (format!("{} More", "A".repeat(63)), "a".repeat(63)),
+    ] {
+        let text = ACCEPTED_MADR.replace("# Use JSON for service payloads", &format!("# {title}"));
+        let skill = to_skill(&text).unwrap();
+        assert_eq!(skill.name, expected);
+        assert!(skill.markdown.starts_with(&format!("---\nname: {expected}\n")));
+    }
+}
+
+#[test]
 fn description_names_topic_and_choice() {
     let skill = to_skill(ACCEPTED_MADR)
         .expect("accepted ADR becomes a skill")
