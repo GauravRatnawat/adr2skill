@@ -53,6 +53,12 @@ class SupersededTest(unittest.TestCase):
     def test_superseded_madr_produces_no_skill(self) -> None:
         self.assertIsNone(to_skill(SUPERSEDED_MADR))
 
+    def test_rejected_or_deprecated_madr_produces_no_skill(self) -> None:
+        for status in ("rejected", "deprecated"):
+            with self.subTest(status=status):
+                text = ACCEPTED_MADR.replace("status: accepted", f"status: {status}")
+                self.assertIsNone(to_skill(text))
+
 
 class AcceptedTest(unittest.TestCase):
     def test_accepted_madr_keeps_decision_and_drops_history(self) -> None:
