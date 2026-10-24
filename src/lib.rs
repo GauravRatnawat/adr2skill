@@ -86,14 +86,78 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
         skills.push((skill, path));
     }
 
+    let source = fs::canonicalize(adr_dir)?
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<String>();
+    let stale = stale_skills(out, &source, &skills)?;
     let mut written = Vec::new();
     for (skill, _) in skills {
         let dir = out.join(&skill.name);
         fs::create_dir_all(&dir)?;
-        fs::write(dir.join("SKILL.md"), skill.markdown)?;
+        let markdown = format!(
+            "{}\n<!-- adr2skill:v1:{}:{:016x} -->\n",
+            skill.markdown,
+            source,
+            checksum(&skill.markdown)
+        );
+        fs::write(dir.join("SKILL.md"), markdown)?;
         written.push(skill.name);
     }
+    for path in stale {
+        fs::remove_file(&path)?;
+        let dir = path.parent().expect("skill has parent");
+        if fs::read_dir(dir)?.next().is_none() {
+            fs::remove_dir(dir)?;
+        }
+    }
     Ok(written)
+}
+
+fn checksum(text: &str) -> u64 {
+    text.bytes().fold(0xcbf29ce484222325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
+    })
+}
+
+fn owned_by(markdown: &str, source: &str) -> bool {
+    let Some((body, marker)) = markdown.rsplit_once("\n<!-- adr2skill:v1:") else {
+        return false;
+    };
+    marker == format!("{source}:{:016x} -->\n", checksum(body))
+}
+
+fn stale_skills(out: &Path, source: &str, skills: &[(Skill, PathBuf)]) -> io::Result<Vec<PathBuf>> {
+    let entries = match fs::read_dir(out) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(err),
+    };
+    let mut stale = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir()
+            || skills
+                .iter()
+                .any(|(skill, _)| entry.file_name() == skill.name.as_str())
+        {
+            continue;
+        }
+        let path = entry.path().join("SKILL.md");
+        match fs::symlink_metadata(&path) {
+            Ok(meta) if meta.is_file() => {}
+            Ok(_) => continue,
+            Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
+        }
+        let bytes = fs::read(&path)?;
+        if std::str::from_utf8(&bytes).is_ok_and(|text| owned_by(text, source)) {
+            stale.push(path);
+        }
+    }
+    Ok(stale)
 }
 
 /// The first line of prose, skipping headings and blank lines.

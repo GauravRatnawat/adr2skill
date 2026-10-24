@@ -122,7 +122,11 @@ fn rebuild_removes_only_untouched_skills_owned_by_same_source() {
     let current = out.join("use-json/SKILL.md");
     let edited = format!("{}\nHand edit.\n", fs::read_to_string(&current).unwrap());
     fs::write(&current, &edited).unwrap();
-    fs::write(&source, renamed.replace("status: accepted", "status: superseded")).unwrap();
+    fs::write(
+        &source,
+        renamed.replace("status: accepted", "status: superseded"),
+    )
+    .unwrap();
     assert!(build_dir(&adrs, &out).unwrap().is_empty());
     assert_eq!(fs::read_to_string(&current).unwrap(), edited);
 
@@ -130,7 +134,11 @@ fn rebuild_removes_only_untouched_skills_owned_by_same_source() {
     fs::remove_dir(current.parent().unwrap()).unwrap();
     fs::write(&source, &renamed).unwrap();
     build_dir(&adrs, &out).unwrap();
-    fs::write(&source, renamed.replace("status: accepted", "status: superseded")).unwrap();
+    fs::write(
+        &source,
+        renamed.replace("status: accepted", "status: superseded"),
+    )
+    .unwrap();
     assert!(build_dir(&adrs, &out).unwrap().is_empty());
     assert!(!current.exists());
     fs::write(&source, &renamed).unwrap();
