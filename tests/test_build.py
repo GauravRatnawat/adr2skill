@@ -65,6 +65,16 @@ class AcceptedTest(unittest.TestCase):
         self.assertNotIn("Long history", skill)
         self.assertNotIn("More history", skill)
 
+    def test_description_names_topic_and_choice(self) -> None:
+        skill = to_skill(ACCEPTED_MADR)
+
+        assert skill is not None
+        self.assertIn(
+            '\ndescription: "Apply when work touches use json for service payloads.'
+            ' Team decision: Chosen option: \\"JSON\\", because every client parses it."\n',
+            skill,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
