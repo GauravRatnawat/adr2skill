@@ -1,4 +1,7 @@
-use std::{fs, io, path::Path};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 
 const DECISION_HEADING: &str = "## Decision Outcome";
 /// Statuses whose decision an agent must not follow.
@@ -45,11 +48,28 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
     paths.retain(|p| p.extension().is_some_and(|ext| ext == "md"));
     paths.sort();
 
-    let mut written = Vec::new();
+    // Convert everything before writing anything, so a clash leaves the output untouched.
+    let mut skills: Vec<(Skill, PathBuf)> = Vec::new();
     for path in paths {
         let Some(skill) = to_skill(&fs::read_to_string(&path)?) else {
             continue;
         };
+        if let Some((_, first)) = skills.iter().find(|(s, _)| s.name == skill.name) {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!(
+                    "{} and {} both become skill `{}`; give one a different title",
+                    first.display(),
+                    path.display(),
+                    skill.name
+                ),
+            ));
+        }
+        skills.push((skill, path));
+    }
+
+    let mut written = Vec::new();
+    for (skill, _) in skills {
         let dir = out.join(&skill.name);
         fs::create_dir_all(&dir)?;
         fs::write(dir.join("SKILL.md"), skill.markdown)?;

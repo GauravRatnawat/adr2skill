@@ -111,7 +111,10 @@ fn build_dir_refuses_two_adrs_with_the_same_title_and_writes_nothing() {
 
     let err = build_dir(&adrs, &out).unwrap_err().to_string();
 
-    assert!(err.contains("0001-json.md") && err.contains("0009-json-again.md"), "{err}");
+    assert!(
+        err.contains("0001-json.md") && err.contains("0009-json-again.md"),
+        "{err}"
+    );
     assert!(!out.exists());
     fs::remove_dir_all(&root).unwrap();
 }
