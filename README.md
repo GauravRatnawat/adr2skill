@@ -70,7 +70,7 @@ Check exits 1 on drift. Review ADR diff, then repeat `build`. Run rebuild separa
 | `retired` | Intact owned skill has no active ADR |
 | `edited` | Expected output changed or belongs to other source; also tracks edited retired output while marker remains |
 
-Build replaces only intact output owned by same source folder. Removes intact retired skills; preserves unrelated files. Hand edits cause clash at expected path. Edit ADR and rebuild instead. Direct output root, skill folder and skill file links refused. Keep output tree stable during build.
+Build replaces only intact output owned by same source identity. Removes intact retired skills; preserves unrelated files. Hand edits cause clash at expected path. Edit ADR and rebuild instead. Direct output root, skill folder and skill file links refused. Keep output tree stable during build.
 
 Each built skill has custom metadata:
 
@@ -83,7 +83,14 @@ metadata:
 
 Filename relative to input folder. Any source byte change asks rebuild, even dropped history. FNV hash detects accidental drift, provides no security proof. Fields belong to adr2skill, not universal provenance standard.
 
-Ownership footer tied to canonical source folder. Before rebuilding copied output in new checkout, move old generated folders aside. Same applies to older unmarked output. No automatic takeover. Missing or changed ownership marker can prevent tracking retired files. Check sees local source only.
+Default ownership tied to canonical source folder. For CI or moved checkouts, use same stable name on every build and check:
+
+```bash
+adr2skill build /path/to/adrs .apm/skills --source team/architecture
+adr2skill check /path/to/adrs .apm/skills --source team/architecture
+```
+
+Choose unique name per source set; do not include commit SHA or local path. Name keeps output ownership portable; it does not fetch source or pin source revision. Record reviewed source and generator commits in sync tooling. Blank names fail. Output made without `--source` needs manual move-aside before switching to named ownership. Same applies to older unmarked output. Missing or changed marker can prevent tracking retired files. Check sees local source only.
 
 ## Use in agent-control with APM
 
