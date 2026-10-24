@@ -92,6 +92,23 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
+    for (skill, _) in &skills {
+        let dir = out.join(&skill.name);
+        match fs::symlink_metadata(&dir) {
+            Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err(output_collision(&dir)),
+        }
+        let path = dir.join("SKILL.md");
+        let is_owned = fs::symlink_metadata(&path).is_ok_and(|meta| meta.is_file())
+            && fs::read(&path).is_ok_and(|bytes| {
+                std::str::from_utf8(&bytes).is_ok_and(|text| owned_by(text, &source))
+            });
+        if !is_owned {
+            return Err(output_collision(&path));
+        }
+    }
     let stale = stale_skills(out, &source, &skills)?;
     let mut written = Vec::new();
     for (skill, _) in skills {
@@ -114,6 +131,13 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
         }
     }
     Ok(written)
+}
+
+fn output_collision(path: &Path) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!("{} not untouched skill from this source", path.display()),
+    )
 }
 
 fn checksum(text: &str) -> u64 {

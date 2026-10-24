@@ -160,7 +160,11 @@ fn build_refuses_existing_skill_collisions_before_any_changes() {
     let stale = out.join("use-postgresql-for-persistence/SKILL.md");
     let stale_bytes = fs::read(&stale).unwrap();
     fs::remove_file(adrs.join("0000.md")).unwrap();
-    fs::write(adrs.join("0001.md"), NYGARD.replace("# 2. Use PostgreSQL for persistence", "# Fresh")).unwrap();
+    fs::write(
+        adrs.join("0001.md"),
+        NYGARD.replace("# 2. Use PostgreSQL for persistence", "# Fresh"),
+    )
+    .unwrap();
     fs::write(adrs.join("0002.md"), ACCEPTED_MADR).unwrap();
     let target = out.join("use-json-for-service-payloads/SKILL.md");
     fs::create_dir_all(target.parent().unwrap()).unwrap();
