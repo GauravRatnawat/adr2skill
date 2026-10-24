@@ -26,6 +26,38 @@ fn build_command_writes_skills_and_prints_their_names() {
 
 #[cfg(unix)]
 #[test]
+fn eval_drains_model_output_while_feeding_large_prompt() {
+    use std::{os::unix::fs::PermissionsExt, thread, time::{Duration, Instant}};
+    let root = std::env::temp_dir().join(format!("adr2skill-pipes-{}", std::process::id()));
+    fs::create_dir_all(root.join("skills/logs")).unwrap();
+    fs::write(root.join("skills/logs/SKILL.md"), format!("---\nname: logs\ndescription: {}\n---\n", "x".repeat(524288))).unwrap();
+    fs::write(root.join("cases.txt"), "none: fix spelling\n").unwrap();
+    let model = root.join("model.sh");
+    fs::write(&model, "#!/bin/sh\ndd if=/dev/zero bs=65536 count=8 2>/dev/null\ncat >/dev/null\necho none\n").unwrap();
+    fs::set_permissions(&model, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_adr2skill"))
+        .arg("eval").arg(root.join("skills")).arg(root.join("cases.txt"))
+        .arg("--ask").arg(&model)
+        .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
+        .spawn().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert_eq!(status.code(), Some(1));
+            break;
+        }
+        if Instant::now() >= deadline {
+            child.kill().unwrap();
+            child.wait().unwrap();
+            panic!("model pipes stuck");
+        }
+        thread::sleep(Duration::from_millis(10));
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
 fn eval_command_prints_score_and_fails_on_a_miss() {
     use std::os::unix::fs::PermissionsExt;
 
