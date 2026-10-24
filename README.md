@@ -38,6 +38,29 @@ Builder marks output ownership. Next build removes stale generated skill files f
 
 First rebuild over older, unmarked output fails safely. Move old generated folders aside first, then build again. No automatic takeover.
 
+## Source check
+
+```bash
+adr2skill check docs/decisions .claude/skills
+```
+
+Offline, read only. Exit 0 and `Skills current.` means current generated output matches local ADRs. Exit 1 prints drift or error. Rows: `missing` for absent skill, `stale` for changed source or generator output, `retired` for untouched owned skill whose ADR gone or inactive, `edited` for changed or unowned output at expected path. Hand edited retired skills still flagged while ownership marker remains. Unrelated skill folders ignored; direct output links refused conservatively.
+
+Each built skill keeps custom string metadata under `metadata`:
+
+```yaml
+metadata:
+  adr2skill-source: "0001-database.md"
+  adr2skill-source-hash: "fnv1a64:<16 hex chars>"
+  adr2skill-generator: "0.1.0"
+```
+
+Source relative to ADR input folder. Any source byte change asks rebuild, even history edit. Hash detects drift, provides no security proof. Fields belong to adr2skill, not APM or universal provenance standard. Ownership footer tied to canonical source folder; move checkout or output across machines and rebuild requires moving old generated folders aside. Check compares local files only. Fetch source repo updates first when ADRs live upstream.
+
+## Optional APM
+
+Build to `.apm/skills`, use `includes: auto` in `apm.yml`, then let [Microsoft APM](https://github.com/microsoft/apm) install package into Claude or Codex. Same split as llmctl: source check ours, package pins and lockfile APM's. [Working sample and tested commands](examples/apm/README.md). Rust CLI needs no APM.
+
 ## Eval
 
 ```bash
