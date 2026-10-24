@@ -99,7 +99,11 @@ fn read_skills_rejects_empty_or_broken_catalogue() {
     fs::create_dir_all(&root).unwrap();
     assert!(read_skills(&root).is_err());
     fs::create_dir_all(root.join("logs")).unwrap();
-    for text in ["not frontmatter", "---\nname: logs\n---\n", "---\nname: logs\ndescription: \n---\n"] {
+    for text in [
+        "not frontmatter",
+        "---\nname: logs\n---\n",
+        "---\nname: logs\ndescription: \n---\n",
+    ] {
         fs::write(root.join("logs/SKILL.md"), text).unwrap();
         assert!(read_skills(&root).is_err(), "bad skill accepted: {text:?}");
     }

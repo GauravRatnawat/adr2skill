@@ -115,8 +115,14 @@ pub fn read_skills(dir: &std::path::Path) -> std::io::Result<Vec<(String, String
     folders.sort();
     let mut skills = Vec::new();
     for folder in folders {
-        let Ok(text) = std::fs::read_to_string(folder.join("SKILL.md")) else {
+        if !folder.is_dir() {
             continue;
+        }
+        let path = folder.join("SKILL.md");
+        let text = match std::fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => return Err(err),
         };
         let (meta, _) = crate::split_frontmatter(&text);
         let field = |key: &str| {
@@ -124,9 +130,21 @@ pub fn read_skills(dir: &std::path::Path) -> std::io::Result<Vec<(String, String
                 .find_map(|line| line.strip_prefix(key))
                 .map(|value| value.trim().to_string())
         };
-        let folder_name = folder.file_name().unwrap_or_default().to_string_lossy();
-        let name = field("name:").unwrap_or_else(|| folder_name.to_string());
-        skills.push((name, field("description:").unwrap_or_default()));
+        let name = field("name:").filter(|s| !s.is_empty());
+        let description = field("description:").filter(|s| !s.is_empty());
+        let (Some(name), Some(description)) = (name, description) else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("{}: need skill name and description", path.display()),
+            ));
+        };
+        skills.push((name, description));
+    }
+    if skills.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "no skills found",
+        ));
     }
     Ok(skills)
 }
