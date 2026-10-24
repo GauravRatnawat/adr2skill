@@ -1,0 +1,51 @@
+name: ADR skills
+description: Build and check ADR skills in one step.
+inputs:
+  source-directory:
+    description: Local ADR folder, or source repo checkout for adapter mode.
+    required: true
+  skills-directory:
+    description: Generated skill folder for plain conversion.
+    default: .apm/skills
+  source-id:
+    description: Stable source name across runner checkouts.
+    default: architecture-decisions
+  adapter:
+    description: Optional project sync script. Paths relative to workspace.
+    default: ''
+  repository-directory:
+    description: Target project root for adapter mode.
+    default: .
+  generator-revision:
+    description: Full action commit SHA for adapter provenance.
+    default: ${{ github.action_ref }}
+runs:
+  using: composite
+  steps:
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+      with:
+        toolchain: '1.93.0'
+    - name: Build generator
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: cargo build --locked --release --manifest-path "$ACTION_PATH/Cargo.toml"
+    - name: Set up APM for project adapter
+      if: inputs.adapter != ''
+      uses: microsoft/apm-action@d723bb64ed70c135bbaf87d126b721dd2dae0439
+      with:
+        setup-only: true
+        apm-version: '0.30.0'
+    - name: Build and check skills
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        ADR2SKILL_BINARY: ${{ github.action_path }}/target/release/adr2skill
+        ADR2SKILL_SOURCE_DIR: ${{ inputs.source-directory }}
+        ADR2SKILL_SKILLS_DIR: ${{ inputs.skills-directory }}
+        ADR2SKILL_SOURCE_ID: ${{ inputs.source-id }}
+        ADR2SKILL_ADAPTER: ${{ inputs.adapter }}
+        ADR2SKILL_REPO_DIR: ${{ inputs.repository-directory }}
+        ADR2SKILL_REVISION: ${{ inputs.generator-revision }}
+      run: bash "$ACTION_PATH/scripts/action.sh"
