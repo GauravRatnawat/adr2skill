@@ -15,7 +15,46 @@ Services need a payload format.
 Chosen option: "XML", because tooling exists.
 "#;
 
+const ACCEPTED_MADR: &str = r#"---
+status: accepted
+date: 2026-02-01
+---
+# Use JSON for service payloads
+
+## Context and Problem Statement
+
+Long history nobody needs at coding time.
+
+## Considered Options
+
+* JSON
+* XML
+
+## Decision Outcome
+
+Chosen option: "JSON", because every client parses it.
+
+### Consequences
+
+* Good, because payloads are human readable.
+
+## Pros and Cons of the Options
+
+More history.
+"#;
+
 #[test]
 fn superseded_madr_produces_no_skill() {
     assert_eq!(to_skill(SUPERSEDED_MADR), None);
+}
+
+#[test]
+fn accepted_madr_keeps_decision_and_drops_history() {
+    let skill = to_skill(ACCEPTED_MADR).expect("accepted ADR becomes a skill");
+
+    assert!(skill.starts_with("---\nname: use-json-for-service-payloads\n"));
+    assert!(skill.contains(r#"Chosen option: "JSON""#));
+    assert!(skill.contains("payloads are human readable"));
+    assert!(!skill.contains("Long history"));
+    assert!(!skill.contains("More history"));
 }
