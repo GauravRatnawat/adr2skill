@@ -134,3 +134,15 @@ fn build_dir_names_skill_after_file_when_title_has_no_ascii_letters() {
     assert!(skill.starts_with("---\nname: 0007-logging\n"));
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn build_dir_never_writes_an_empty_skill_name() {
+    let root = std::env::temp_dir().join(format!("adr2skill-empty-{}", std::process::id()));
+    let (adrs, out) = (root.join("adr"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    let japanese = ACCEPTED_MADR.replace("# Use JSON for service payloads", "# ログの形式");
+    fs::write(adrs.join("ログ.md"), japanese).unwrap();
+
+    assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["adr".to_string()]);
+    fs::remove_dir_all(&root).unwrap();
+}
