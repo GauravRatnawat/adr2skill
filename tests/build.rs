@@ -185,9 +185,14 @@ fn superseded_nygard_status_section_produces_no_skill() {
 
 #[test]
 fn accepted_nygard_keeps_decision_and_consequences() {
-    let skill = to_skill(NYGARD).expect("accepted Nygard ADR becomes a skill").markdown;
+    let skill = to_skill(NYGARD)
+        .expect("accepted Nygard ADR becomes a skill")
+        .markdown;
 
-    assert!(skill.starts_with("---\nname: use-postgresql-for-persistence\n"), "{skill}");
+    assert!(
+        skill.starts_with("---\nname: use-postgresql-for-persistence\n"),
+        "{skill}"
+    );
     assert!(skill.contains("Team decision: We will use PostgreSQL for every service database."));
     assert!(skill.contains("## Decision\n\nWe will use PostgreSQL"));
     assert!(skill.contains("## Consequences\n\nOps must run"));

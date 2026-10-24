@@ -3,7 +3,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const DECISION_HEADING: &str = "## Decision Outcome";
 /// Statuses whose decision an agent must not follow.
 const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
 
@@ -32,8 +31,10 @@ fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     let topic = body
         .lines()
         .find_map(|line| line.strip_prefix("# "))
+        .map(strip_number)
         .unwrap_or("adr");
     let decision = decision(body);
+    let decision = decision.as_str();
     // ponytail: template description, `eval` will measure whether it fires well enough
     let description = format!(
         "Apply when work touches {}. Team decision: {}",
@@ -144,16 +145,28 @@ fn section<'a>(body: &'a str, heading: &str) -> Option<&'a str> {
     Some(rest[..end].trim())
 }
 
-/// The Decision Outcome section, its `###` subsections included, up to the next `##` heading.
-fn decision(body: &str) -> &str {
-    let Some(start) = body.find(DECISION_HEADING) else {
-        return body.trim();
-    };
-    let section = &body[start..];
-    let end = section[DECISION_HEADING.len()..]
-        .find("\n## ")
-        .map_or(section.len(), |i| i + DECISION_HEADING.len());
-    section[..end].trim()
+/// MADR `## Decision Outcome` (with its `###` subsections), else Nygard `## Decision` plus
+/// `## Consequences`, else the whole body.
+fn decision(body: &str) -> String {
+    if let Some(outcome) = section(body, "## Decision Outcome") {
+        return outcome.to_string();
+    }
+    match section(body, "## Decision") {
+        Some(decision) => match section(body, "## Consequences") {
+            Some(consequences) => format!("{decision}\n\n{consequences}"),
+            None => decision.to_string(),
+        },
+        None => body.trim().to_string(),
+    }
+}
+
+/// `2. Use PostgreSQL` becomes `Use PostgreSQL`; `2FA for admins` stays as is.
+fn strip_number(title: &str) -> &str {
+    let rest = title.trim_start_matches(|c: char| c.is_ascii_digit());
+    match rest.strip_prefix(". ") {
+        Some(stripped) if rest.len() < title.len() => stripped,
+        _ => title,
+    }
 }
 
 fn slug(title: &str) -> String {
