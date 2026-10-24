@@ -56,6 +56,11 @@ fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
 
 /// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
 pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
+    match fs::symlink_metadata(out) {
+        Ok(meta) if !meta.is_dir() => return Err(output_collision(out)),
+        Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
+        _ => {}
+    }
     let mut paths: Vec<_> = fs::read_dir(adr_dir)?
         .map(|entry| entry.map(|e| e.path()))
         .collect::<io::Result<_>>()?;
