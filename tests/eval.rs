@@ -67,3 +67,27 @@ fn evaluate_finds_skill_name_inside_a_chatty_reply() {
 
     assert_eq!(report.passed, 1, "{:?}", report.misses);
 }
+
+#[test]
+fn read_skills_lists_name_and_description_of_each_skill_folder() {
+    use adr2skill::eval::read_skills;
+    use std::fs;
+
+    let root = std::env::temp_dir().join(format!("adr2skill-read-{}", std::process::id()));
+    fs::create_dir_all(root.join("b-skill")).unwrap();
+    fs::create_dir_all(root.join("a-skill")).unwrap();
+    fs::create_dir_all(root.join("not-a-skill")).unwrap();
+    fs::write(root.join("b-skill/SKILL.md"), "---\nname: b-skill\ndescription: \"Quoted: yes\"\n---\nbody\n").unwrap();
+    fs::write(root.join("a-skill/SKILL.md"), "---\nname: a-skill\ndescription: plain words\n---\nbody\n").unwrap();
+
+    let skills = read_skills(&root).unwrap();
+
+    assert_eq!(
+        skills,
+        vec![
+            ("a-skill".to_string(), "plain words".to_string()),
+            ("b-skill".to_string(), "\"Quoted: yes\"".to_string()),
+        ]
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
