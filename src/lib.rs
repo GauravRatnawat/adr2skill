@@ -1,8 +1,11 @@
 const DECISION_HEADING: &str = "## Decision Outcome";
+/// Statuses whose decision an agent must not follow.
+const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
 
 pub fn to_skill(text: &str) -> Option<String> {
     let (meta, body) = split_frontmatter(text);
-    if status(meta).starts_with("superseded") {
+    let status = status(meta);
+    if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
         return None;
     }
     let topic = body
