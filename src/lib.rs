@@ -24,8 +24,7 @@ pub fn to_skill(text: &str) -> Option<Skill> {
 fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     let (meta, body) = split_frontmatter(text);
     let status = status(meta)
-        .or_else(|| status(body))
-        .or_else(|| section(body, "## Status").map(|s| first_line(s).to_lowercase()))
+        .or_else(|| body_status(body))
         .unwrap_or_default();
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
         return None;
@@ -224,8 +223,45 @@ pub(crate) fn split_frontmatter(text: &str) -> (&str, &str) {
 fn status(text: &str) -> Option<String> {
     text.lines().find_map(|line| {
         let line = line.trim_start_matches(['*', '-', ' ']).to_lowercase();
-        line.strip_prefix("status:").map(|s| s.trim().to_string())
+        line.strip_prefix("status:").map(normalized_status)
     })
+}
+
+fn normalized_status(text: &str) -> String {
+    text.trim().trim_start_matches(['\'', '"']).to_lowercase()
+}
+
+fn body_status(body: &str) -> Option<String> {
+    let mut fence: Option<(u8, usize)> = None;
+    let mut in_status = false;
+    let mut in_header = true;
+    let mut header_status = None;
+    for line in body.lines().map(str::trim) {
+        let marker = line.as_bytes().first().copied().unwrap_or_default();
+        let count = line.bytes().take_while(|byte| *byte == marker).count();
+        if let Some((open, length)) = fence {
+            if marker == open && count >= length && line[count..].trim().is_empty() {
+                fence = None;
+            }
+            continue;
+        }
+        if matches!(marker, b'`' | b'~') && count >= 3 {
+            fence = Some((marker, count));
+            continue;
+        }
+        if line.starts_with("## ") {
+            in_header = false;
+            in_status = line == "## Status";
+            continue;
+        }
+        if in_status && !line.is_empty() && !line.starts_with('#') {
+            return Some(normalized_status(line));
+        }
+        if in_header && header_status.is_none() {
+            header_status = status(line);
+        }
+    }
+    header_status
 }
 
 /// The text under `heading` (heading line included), up to the next `##` heading.
