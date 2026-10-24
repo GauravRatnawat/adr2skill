@@ -83,3 +83,28 @@ fn picked_skill(reply: &str, skills: &[(String, String)]) -> String {
         .cloned()
         .unwrap_or_else(|| "none".to_string())
 }
+
+/// `(name, description)` for every `<dir>/<skill>/SKILL.md`, sorted by folder. The description is kept
+/// raw (quotes included); the model reads it fine either way.
+pub fn read_skills(dir: &std::path::Path) -> std::io::Result<Vec<(String, String)>> {
+    let mut folders: Vec<_> = std::fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.path()))
+        .collect::<std::io::Result<_>>()?;
+    folders.sort();
+    let mut skills = Vec::new();
+    for folder in folders {
+        let Ok(text) = std::fs::read_to_string(folder.join("SKILL.md")) else {
+            continue;
+        };
+        let (meta, _) = crate::split_frontmatter(&text);
+        let field = |key: &str| {
+            meta.lines()
+                .find_map(|line| line.strip_prefix(key))
+                .map(|value| value.trim().to_string())
+        };
+        let folder_name = folder.file_name().unwrap_or_default().to_string_lossy();
+        let name = field("name:").unwrap_or_else(|| folder_name.to_string());
+        skills.push((name, field("description:").unwrap_or_default()));
+    }
+    Ok(skills)
+}

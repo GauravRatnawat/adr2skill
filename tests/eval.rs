@@ -77,8 +77,16 @@ fn read_skills_lists_name_and_description_of_each_skill_folder() {
     fs::create_dir_all(root.join("b-skill")).unwrap();
     fs::create_dir_all(root.join("a-skill")).unwrap();
     fs::create_dir_all(root.join("not-a-skill")).unwrap();
-    fs::write(root.join("b-skill/SKILL.md"), "---\nname: b-skill\ndescription: \"Quoted: yes\"\n---\nbody\n").unwrap();
-    fs::write(root.join("a-skill/SKILL.md"), "---\nname: a-skill\ndescription: plain words\n---\nbody\n").unwrap();
+    fs::write(
+        root.join("b-skill/SKILL.md"),
+        "---\nname: b-skill\ndescription: \"Quoted: yes\"\n---\nbody\n",
+    )
+    .unwrap();
+    fs::write(
+        root.join("a-skill/SKILL.md"),
+        "---\nname: a-skill\ndescription: plain words\n---\nbody\n",
+    )
+    .unwrap();
 
     let skills = read_skills(&root).unwrap();
 

@@ -121,7 +121,7 @@ fn yaml_quoted(text: &str) -> String {
 }
 
 /// The frontmatter between leading `---` fences, and the body after it.
-fn split_frontmatter(text: &str) -> (&str, &str) {
+pub(crate) fn split_frontmatter(text: &str) -> (&str, &str) {
     text.strip_prefix("---\n")
         .and_then(|rest| rest.split_once("\n---\n"))
         .unwrap_or(("", text))
