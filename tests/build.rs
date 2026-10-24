@@ -1,4 +1,6 @@
-use adr2skill::to_skill;
+use std::fs;
+
+use adr2skill::{build_dir, to_skill};
 
 const SUPERSEDED_MADR: &str = r#"---
 status: superseded by ADR-0005
@@ -76,4 +78,21 @@ fn description_names_topic_and_choice() {
         r#" Team decision: Chosen option: \"JSON\", because every client parses it.""#,
         "\n"
     )));
+}
+
+#[test]
+fn build_dir_writes_one_skill_folder_per_active_adr() {
+    let root = std::env::temp_dir().join(format!("adr2skill-build-{}", std::process::id()));
+    let (adrs, out) = (root.join("adr"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    fs::write(adrs.join("0001-json.md"), ACCEPTED_MADR).unwrap();
+    fs::write(adrs.join("0002-xml.md"), SUPERSEDED_MADR).unwrap();
+
+    let written = build_dir(&adrs, &out).unwrap();
+
+    assert_eq!(written, vec!["use-json-for-service-payloads".to_string()]);
+    let skill = fs::read_to_string(out.join("use-json-for-service-payloads/SKILL.md")).unwrap();
+    assert!(skill.contains(r#"Chosen option: "JSON""#));
+    assert!(!out.join("use-xml-for-service-payloads").exists());
+    fs::remove_dir_all(&root).unwrap();
 }
