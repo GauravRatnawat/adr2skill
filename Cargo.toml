@@ -1,0 +1,9 @@
+[package]
+name = "adr2skill"
+version = "0.1.0"
+edition = "2024"
+description = "Turn architecture decision records into agent skills that actually fire."
+license = "MIT"
+repository = "https://github.com/GauravRatnawat/adr2skill"
+
+[dependencies]

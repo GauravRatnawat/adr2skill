@@ -17,7 +17,7 @@ v0.1 in progress. First target: MADR format, superseded ADRs skipped.
 ## Develop
 
 ```bash
-uv run python -m unittest discover -s tests -t .
+cargo test
 ```
 
 ## License
