@@ -146,3 +146,9 @@ fn build_dir_never_writes_an_empty_skill_name() {
     assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["adr".to_string()]);
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn status_line_in_body_is_honoured_case_insensitively() {
+    let old_madr = "# Use XML\n\n* Status: Superseded by ADR-0004\n* Date: 2019-03-01\n\n## Decision Outcome\n\nChosen option: \"XML\".\n";
+    assert_eq!(to_skill(old_madr), None);
+}
