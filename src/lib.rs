@@ -1,3 +1,5 @@
+use std::{fs, io, path::Path};
+
 const DECISION_HEADING: &str = "## Decision Outcome";
 /// Statuses whose decision an agent must not follow.
 const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
@@ -33,6 +35,27 @@ pub fn to_skill(text: &str) -> Option<Skill> {
         yaml_quoted(&description)
     );
     Some(Skill { name, markdown })
+}
+
+/// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
+pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
+    let mut paths: Vec<_> = fs::read_dir(adr_dir)?
+        .map(|entry| entry.map(|e| e.path()))
+        .collect::<io::Result<_>>()?;
+    paths.retain(|p| p.extension().is_some_and(|ext| ext == "md"));
+    paths.sort();
+
+    let mut written = Vec::new();
+    for path in paths {
+        let Some(skill) = to_skill(&fs::read_to_string(&path)?) else {
+            continue;
+        };
+        let dir = out.join(&skill.name);
+        fs::create_dir_all(&dir)?;
+        fs::write(dir.join("SKILL.md"), skill.markdown)?;
+        written.push(skill.name);
+    }
+    Ok(written)
 }
 
 fn first_line(section: &str) -> &str {
