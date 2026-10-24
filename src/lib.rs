@@ -94,12 +94,12 @@ pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
     Ok(written)
 }
 
+/// The first line of prose, skipping headings and blank lines.
 fn first_line(section: &str) -> &str {
     section
         .lines()
-        .skip(1)
         .map(str::trim)
-        .find(|line| !line.is_empty())
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
         .unwrap_or("")
 }
 
@@ -146,7 +146,7 @@ fn section<'a>(body: &'a str, heading: &str) -> Option<&'a str> {
 }
 
 /// MADR `## Decision Outcome` (with its `###` subsections), else Nygard `## Decision` plus
-/// `## Consequences`, else the whole body.
+/// `## Consequences`, else the Y-statement paragraph, else the whole body.
 fn decision(body: &str) -> String {
     if let Some(outcome) = section(body, "## Decision Outcome") {
         return outcome.to_string();
@@ -156,8 +156,15 @@ fn decision(body: &str) -> String {
             Some(consequences) => format!("{decision}\n\n{consequences}"),
             None => decision.to_string(),
         },
-        None => body.trim().to_string(),
+        None => y_statement(body).unwrap_or(body.trim()).to_string(),
     }
+}
+
+/// The paragraph shaped "In the context of ..., facing ..., we decided for ...".
+fn y_statement(body: &str) -> Option<&str> {
+    body.split("\n\n")
+        .map(str::trim)
+        .find(|p| p.to_lowercase().contains("we decided for"))
 }
 
 /// `2. Use PostgreSQL` becomes `Use PostgreSQL`; `2FA for admins` stays as is.

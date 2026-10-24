@@ -211,10 +211,18 @@ Long history nobody needs at coding time.
 
 #[test]
 fn y_statement_keeps_only_the_statement() {
-    let skill = to_skill(Y_STATEMENT).expect("Y-statement ADR becomes a skill").markdown;
+    let skill = to_skill(Y_STATEMENT)
+        .expect("Y-statement ADR becomes a skill")
+        .markdown;
 
-    assert!(skill.starts_with("---\nname: cache-sessions-in-redis\n"), "{skill}");
+    assert!(
+        skill.starts_with("---\nname: cache-sessions-in-redis\n"),
+        "{skill}"
+    );
     assert!(skill.contains("Team decision: In the context of the login service"));
-    assert!(skill.ends_with("accepting one more service to run.\n"), "{skill}");
+    assert!(
+        skill.ends_with("accepting one more service to run.\n"),
+        "{skill}"
+    );
     assert!(!skill.contains("Long history"));
 }
