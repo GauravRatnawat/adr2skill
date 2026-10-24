@@ -199,3 +199,22 @@ fn accepted_nygard_keeps_decision_and_consequences() {
     assert!(!skill.contains("Long history"));
     assert!(!skill.contains("Date: 2024"));
 }
+
+const Y_STATEMENT: &str = "# Cache sessions in Redis
+
+In the context of the login service, facing slow session lookups, we decided for Redis and neglected Memcached, to achieve sub millisecond reads, accepting one more service to run.
+
+## Notes
+
+Long history nobody needs at coding time.
+";
+
+#[test]
+fn y_statement_keeps_only_the_statement() {
+    let skill = to_skill(Y_STATEMENT).expect("Y-statement ADR becomes a skill").markdown;
+
+    assert!(skill.starts_with("---\nname: cache-sessions-in-redis\n"), "{skill}");
+    assert!(skill.contains("Team decision: In the context of the login service"));
+    assert!(skill.ends_with("accepting one more service to run.\n"), "{skill}");
+    assert!(!skill.contains("Long history"));
+}
