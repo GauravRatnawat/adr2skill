@@ -80,7 +80,11 @@ fn long_titles_keep_valid_skill_names_within_limit() {
         let text = ACCEPTED_MADR.replace("# Use JSON for service payloads", &format!("# {title}"));
         let skill = to_skill(&text).unwrap();
         assert_eq!(skill.name, expected);
-        assert!(skill.markdown.starts_with(&format!("---\nname: {expected}\n")));
+        assert!(
+            skill
+                .markdown
+                .starts_with(&format!("---\nname: {expected}\n"))
+        );
     }
 }
 

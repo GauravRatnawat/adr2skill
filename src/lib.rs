@@ -7,6 +7,7 @@ use std::{
 
 /// Statuses whose decision an agent must not follow.
 const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
+const MAX_SKILL_NAME_LEN: usize = 64;
 
 #[derive(Debug, PartialEq)]
 pub struct Skill {
@@ -308,10 +309,13 @@ fn strip_number(title: &str) -> &str {
 }
 
 fn slug(title: &str) -> String {
-    title
+    let name = title
         .to_lowercase()
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
-        .join("-")
+        .join("-");
+    name[..name.len().min(MAX_SKILL_NAME_LEN)]
+        .trim_end_matches('-')
+        .to_string()
 }
