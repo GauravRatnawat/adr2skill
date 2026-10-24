@@ -19,6 +19,35 @@ fn check(adrs: &Path, out: &Path) -> (i32, String) {
     )
 }
 
+#[cfg(unix)]
+#[test]
+fn check_refuses_linked_output() {
+    use std::os::unix::fs::symlink;
+    let root = std::env::temp_dir().join(format!("adr2skill-check-links-{}", std::process::id()));
+    let (adrs, out) = (root.join("adr"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    fs::write(adrs.join("0001.md"), ADR).unwrap();
+    adr2skill::build_dir(&adrs, &out).unwrap();
+    let original = fs::read(out.join("json/SKILL.md")).unwrap();
+    let alias = root.join("alias");
+    symlink(&out, &alias).unwrap();
+    assert_eq!(check(&adrs, &alias).0, 1);
+    fs::remove_file(&alias).unwrap();
+    fs::rename(out.join("json"), root.join("outside")).unwrap();
+    symlink(root.join("outside"), out.join("json")).unwrap();
+    assert_eq!(check(&adrs, &out).0, 1);
+    fs::remove_file(adrs.join("0001.md")).unwrap();
+    assert_eq!(check(&adrs, &out).0, 1);
+    fs::remove_file(out.join("json")).unwrap();
+    fs::create_dir(out.join("json")).unwrap();
+    symlink(root.join("outside/SKILL.md"), out.join("json/SKILL.md")).unwrap();
+    assert_eq!(check(&adrs, &out).0, 1);
+    fs::write(adrs.join("0001.md"), ADR).unwrap();
+    assert_eq!(check(&adrs, &out).0, 1);
+    assert_eq!(fs::read(root.join("outside/SKILL.md")).unwrap(), original);
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn check_flags_edited_retired_output() {
     let root = std::env::temp_dir().join(format!("adr2skill-edited-{}", std::process::id()));
