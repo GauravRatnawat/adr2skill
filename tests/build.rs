@@ -100,3 +100,18 @@ fn build_dir_writes_one_skill_folder_per_active_adr() {
     assert!(!out.join("use-xml-for-service-payloads").exists());
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn build_dir_refuses_two_adrs_with_the_same_title_and_writes_nothing() {
+    let root = std::env::temp_dir().join(format!("adr2skill-dup-{}", std::process::id()));
+    let (adrs, out) = (root.join("adr"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    fs::write(adrs.join("0001-json.md"), ACCEPTED_MADR).unwrap();
+    fs::write(adrs.join("0009-json-again.md"), ACCEPTED_MADR).unwrap();
+
+    let err = build_dir(&adrs, &out).unwrap_err().to_string();
+
+    assert!(err.contains("0001-json.md") && err.contains("0009-json-again.md"), "{err}");
+    assert!(!out.exists());
+    fs::remove_dir_all(&root).unwrap();
+}
