@@ -39,7 +39,8 @@ fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
     );
     let name = Some(slug(topic))
         .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| slug(fallback_name));
+        .or_else(|| Some(slug(fallback_name)).filter(|name| !name.is_empty()))
+        .unwrap_or_else(|| "adr".to_string());
     let markdown = format!(
         "---\nname: {name}\ndescription: {}\n---\n\n{decision}\n",
         yaml_quoted(&description)
