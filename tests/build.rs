@@ -102,6 +102,46 @@ fn build_dir_writes_one_skill_folder_per_active_adr() {
 }
 
 #[test]
+fn rebuild_removes_only_untouched_skills_owned_by_same_source() {
+    let root = std::env::temp_dir().join(format!("adr2skill-rebuild-{}", std::process::id()));
+    let (adrs, other, out) = (root.join("adr"), root.join("other"), root.join("skills"));
+    fs::create_dir_all(&adrs).unwrap();
+    fs::create_dir_all(&other).unwrap();
+    let source = adrs.join("0001.md");
+    fs::write(&source, ACCEPTED_MADR).unwrap();
+    fs::write(other.join("0002.md"), NYGARD).unwrap();
+    build_dir(&adrs, &out).unwrap();
+    build_dir(&other, &out).unwrap();
+    let original = out.join("use-json-for-service-payloads/SKILL.md");
+    let renamed = ACCEPTED_MADR.replace("# Use JSON for service payloads", "# Use JSON");
+    fs::write(&source, &renamed).unwrap();
+    assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["use-json"]);
+    assert!(!original.exists());
+    assert!(out.join("use-postgresql-for-persistence/SKILL.md").exists());
+
+    let current = out.join("use-json/SKILL.md");
+    let edited = format!("{}\nHand edit.\n", fs::read_to_string(&current).unwrap());
+    fs::write(&current, &edited).unwrap();
+    fs::write(&source, renamed.replace("status: accepted", "status: superseded")).unwrap();
+    assert!(build_dir(&adrs, &out).unwrap().is_empty());
+    assert_eq!(fs::read_to_string(&current).unwrap(), edited);
+
+    fs::remove_file(&current).unwrap();
+    fs::remove_dir(current.parent().unwrap()).unwrap();
+    fs::write(&source, &renamed).unwrap();
+    build_dir(&adrs, &out).unwrap();
+    fs::write(&source, renamed.replace("status: accepted", "status: superseded")).unwrap();
+    assert!(build_dir(&adrs, &out).unwrap().is_empty());
+    assert!(!current.exists());
+    fs::write(&source, &renamed).unwrap();
+    build_dir(&adrs, &out).unwrap();
+    fs::remove_file(&source).unwrap();
+    assert!(build_dir(&adrs, &out).unwrap().is_empty());
+    assert!(!current.exists());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn build_dir_refuses_two_adrs_with_the_same_title_and_writes_nothing() {
     let root = std::env::temp_dir().join(format!("adr2skill-dup-{}", std::process::id()));
     let (adrs, out) = (root.join("adr"), root.join("skills"));
