@@ -152,3 +152,30 @@ fn status_line_in_body_is_honoured_case_insensitively() {
     let old_madr = "# Use XML\n\n* Status: Superseded by ADR-0004\n* Date: 2019-03-01\n\n## Decision Outcome\n\nChosen option: \"XML\".\n";
     assert_eq!(to_skill(old_madr), None);
 }
+
+const NYGARD: &str = "# 2. Use PostgreSQL for persistence
+
+Date: 2024-01-01
+
+## Status
+
+Accepted
+
+## Context
+
+Long history nobody needs at coding time.
+
+## Decision
+
+We will use PostgreSQL for every service database.
+
+## Consequences
+
+Ops must run point in time backups.
+";
+
+#[test]
+fn superseded_nygard_status_section_produces_no_skill() {
+    let text = NYGARD.replace("\nAccepted\n", "\nSuperseded by [3. Use CockroachDB](0003-use-cockroachdb.md)\n");
+    assert_eq!(to_skill(&text), None);
+}
