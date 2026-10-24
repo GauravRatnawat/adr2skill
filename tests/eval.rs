@@ -60,7 +60,13 @@ fn evaluate_rejects_replies_that_do_not_name_one_exact_choice() {
     let skills = vec![("use-postgresql".to_string(), "\"db\"".to_string())];
     let cases = parse_cases("none: fix spelling\n").unwrap();
 
-    for reply in ["", "unknown-skill", "API error", "Do not load use-postgresql", "none or use-postgresql"] {
+    for reply in [
+        "",
+        "unknown-skill",
+        "API error",
+        "Do not load use-postgresql",
+        "none or use-postgresql",
+    ] {
         let result = evaluate(&skills, &cases, |_| Ok(reply.to_string()));
         assert!(result.is_err(), "bad reply accepted: {reply:?}");
     }

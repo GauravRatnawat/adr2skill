@@ -58,7 +58,7 @@ pub fn evaluate(
              Which ONE skill would you load before starting? Reply with its exact name, or `none`.",
             case.prompt
         ))?;
-        let picked = picked_skill(&reply, skills);
+        let picked = picked_skill(&reply, skills)?;
         let expected = case.expect.as_deref().unwrap_or("none");
         if picked == expected {
             report.passed += 1;
@@ -72,16 +72,16 @@ pub fn evaluate(
     Ok(report)
 }
 
-/// The listed skill named in `reply` (longest match wins, so `api` never shadows `api-errors`), else `none`.
-fn picked_skill(reply: &str, skills: &[(String, String)]) -> String {
-    let reply = reply.to_lowercase();
-    skills
-        .iter()
-        .map(|(name, _)| name)
-        .filter(|name| reply.contains(name.as_str()))
-        .max_by_key(|name| name.len())
-        .cloned()
-        .unwrap_or_else(|| "none".to_string())
+/// Accept one exact choice. Bad reply must not count as `none`.
+fn picked_skill(reply: &str, skills: &[(String, String)]) -> std::io::Result<String> {
+    let picked = reply.trim().trim_matches(['`', '"', '\'']).to_lowercase();
+    if picked == "none" || skills.iter().any(|(name, _)| name == &picked) {
+        return Ok(picked);
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        "model reply must name one known skill or none",
+    ))
 }
 
 /// `(name, description)` for every `<dir>/<skill>/SKILL.md`, sorted by folder. The description is kept
