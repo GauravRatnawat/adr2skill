@@ -1,3 +1,5 @@
+pub mod eval;
+
 use std::{
     fs, io,
     path::{Path, PathBuf},
