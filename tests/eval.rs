@@ -92,6 +92,21 @@ fn eval_rejects_empty_cases_and_unknown_expected_skills_before_model_calls() {
 }
 
 #[test]
+fn read_skills_rejects_empty_or_broken_catalogue() {
+    use adr2skill::eval::read_skills;
+    use std::fs;
+    let root = std::env::temp_dir().join(format!("adr2skill-bad-catalogue-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    assert!(read_skills(&root).is_err());
+    fs::create_dir_all(root.join("logs")).unwrap();
+    for text in ["not frontmatter", "---\nname: logs\n---\n", "---\nname: logs\ndescription: \n---\n"] {
+        fs::write(root.join("logs/SKILL.md"), text).unwrap();
+        assert!(read_skills(&root).is_err(), "bad skill accepted: {text:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn read_skills_lists_name_and_description_of_each_skill_folder() {
     use adr2skill::eval::read_skills;
     use std::fs;
