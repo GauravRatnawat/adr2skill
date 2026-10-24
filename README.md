@@ -1,52 +1,79 @@
 # adr2skill
 
-Your team write decisions down. Now your AI agents follow them.
+Turn architecture decisions into agent skills. Build offline. Check skill choice with live model eval.
 
-`adr2skill` turn architecture decision records (ADRs) into [Agent Skills](https://agentskills.io) (`SKILL.md`) that Claude Code and Codex load when work touch that decision.
+Rust CLI. No runtime dependencies. Repo private for now. Public release later.
 
 ## Install
 
 ```bash
+# Local clone
+cargo install --path .
+
+# Private remote, needs GitHub read access
 cargo install --git https://github.com/GauravRatnawat/adr2skill
 ```
 
-## Use
+## Build
 
 ```bash
-# Claude Code, this repo only
 adr2skill build docs/decisions .claude/skills
-
-# Codex, every repo on this machine
-adr2skill build docs/decisions ~/.agents/skills
+adr2skill build docs/decisions .agents/skills
 ```
 
-Each active ADR becomes `<skills-dir>/<slug-of-title>/SKILL.md`. Output print one skill name per line.
+Reads Markdown files in one folder. Each active ADR becomes `<skills-dir>/<name>/SKILL.md`. Prints names written. Missing input or output clash returns nonzero exit.
 
-What it keep and drop:
-
-| ADR part | In skill? |
+| Input | Skill keeps |
 | --- | --- |
-| `# Title` | yes, as `name` (slug) and in `description` |
-| `## Decision Outcome` and its `###` subsections | yes, the body |
-| Context, Considered Options, Pros and Cons, More Information | no, history not needed at coding time |
-| `status: superseded`, `rejected`, `deprecated` | whole ADR skipped |
+| MADR | Decision Outcome and its subsections |
+| Nygard | Decision and Consequences. Drops numeric title prefix |
+| Y statement | Paragraph containing `we decided for` |
+| Other Markdown | Whole body as fallback. Check result by hand |
 
-## Status
+Reads status from YAML header, Status heading, or leading body metadata. Superseded, rejected, and deprecated ADRs skipped. Quoted values and letter case handled. Draft or missing status still included. Caller must choose source docs fit to use.
 
-v0.1. Supports [MADR](https://adr.github.io/madr/) with YAML frontmatter `status`. Description is a template for now. `eval` will measure if it fire.
+Name uses ASCII slug from title, then filename, then `adr`. Name capped at 64 chars. Duplicate names fail before writes. Source files stay untouched.
 
-## Plan
+Builder marks output ownership. Next build removes stale generated skill files from same source folder when ADR retires, disappears, or gets renamed. Hand written or edited files cause clash error and stay untouched. Unrelated skill files stay intact. Output root and direct skill/file symlinks refused. Avoid changing output tree while build runs.
 
-1. `build`: ADR folder in, skills folder out. Keep Decision + rules only. Write task shaped `description`.
-2. `eval`: should fire / should not fire prompts per skill, hit rate per tool. Opt in, need API key.
-3. `adr-reviewer` agent: check diff against ADRs, cite ADR number per finding.
+First rebuild over older, unmarked output fails safely. Move old generated folders aside first, then build again. No automatic takeover.
+
+## Eval
+
+```bash
+cargo run -- build examples/adr target/example-skills
+cargo run -- eval target/example-skills examples/cases.txt \
+  --ask "sh examples/ask-claude.sh"
+```
+
+One case per line:
+
+```text
+use-postgresql-for-service-data: Add an invoices table and migration.
+none: Fix README spelling.
+```
+
+Model command gets prompt on stdin. Must return exactly one known skill name or `none`; surrounding quotes or backticks accepted. Eval prints misses and score. Exit 0 means all cases pass. Exit 1 means miss, invalid reply, bad input, or model error. Usage error exits 2. Empty cases, unknown expected names, empty or broken skill catalogues fail before calls.
+
+Default command: `claude -p`. Use wrapper above for isolated calls with tools, hooks, and external MCP config disabled. Model login still needed. Calls can cost money. `--ask` splits command on whitespace, no shell expansion. Use wrapper for complex arguments. Model command must terminate; caller should set timeout for unattended runs.
+
+Eval checks **routing choice from names and descriptions**. It does not prove agents obey every decision or replace lint, tests, or code review. One task expects one skill. Tests below report measured sample results, no claim for all models or repos.
+
+## Validation
+
+Live model routing: **12/12 pass on both runs**, six positive tasks, six negative tasks, three sample ADRs. Final release binary checked in second run. Actual agent smoke: database task loaded generated PostgreSQL skill; README spelling task loaded none. Actual model reported `codex/gpt-6.1-sol` through local Claude runner. See [saved results](validation/results.md).
 
 ## Develop
 
 ```bash
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
 cargo test
+cargo build --release
 ```
+
+Tests cover conversion, status forms, collisions, owned output cleanup, symlink refusal, eval validation, score errors, and large model pipes. Live eval opt in. Unit tests need no model login.
 
 ## License
 
-MIT
+MIT. Sample docs synthetic, no company content.
