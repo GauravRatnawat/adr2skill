@@ -36,6 +36,19 @@ Status comes from YAML header, Status heading, or leading body metadata. Superse
 
 Name uses ASCII title slug, then filename, then `adr`, capped at 64 chars. Duplicate names fail before writes. Source files stay untouched.
 
+### Group by tag
+
+Front matter `tags` groups ADRs. Each tag becomes one skill named after tag slug; members appear as `#` sections in filename order. ADR without tags keeps own skill.
+
+```yaml
+---
+status: accepted
+tags: [kafka, messaging]   # or `tags: kafka, messaging`, or `- kafka` list
+---
+```
+
+ADR with two tags lands in both skills. Tag matching untagged ADR's name fails before writes. Group metadata lists every member file and hash, comma separated. Any member change marks group `stale`; all members retired removes group. Description lists member titles, capped at 1024 chars. Big groups dilute routing; prefer narrow tags.
+
 ## GitHub ADRs
 
 CLI takes local folders. Clone source first. Replace placeholders with repo, reviewed commit SHA and actual ADR subfolder:
