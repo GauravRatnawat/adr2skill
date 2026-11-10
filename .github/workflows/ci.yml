@@ -1,0 +1,38 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: '1.93.0'
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Run action on sample ADRs
+        uses: ./
+        with:
+          source-directory: examples/adr
+          skills-directory: ci-skills
+          source-id: ci/sample
+      - name: Expect one skill per sample ADR
+        run: |
+          test "$(find ci-skills -name SKILL.md | wc -l)" -eq "$(find examples/adr -maxdepth 1 -name '*.md' | wc -l)"
+      - name: Second run stays current
+        uses: ./
+        with:
+          source-directory: examples/adr
+          skills-directory: ci-skills
+          source-id: ci/sample
