@@ -104,7 +104,9 @@ After source and target checkouts, one step builds generator and updates skills:
     source-id: team/architecture
 ```
 
-Action sets up Rust, builds locked generator, then runs build and check. No model or APM needed for plain conversion. Changes stay in runner workspace; caller handles PR or artifact upload.
+Action sets up Rust, builds locked generator, then runs build and check. No model or APM needed. Changes stay in runner workspace; caller handles PR or artifact upload.
+
+Separate ADR and skills repos: skills repo pulls. [Sync workflow](examples/github/sync-skills.yml) runs on schedule, manual run or `repository_dispatch` from ADR repo, checks out ADRs read-only, rebuilds skills and opens one PR with ADR commit in body. Write access stays in skills repo.
 
 Private GitHub action access must allow caller repo. Private action under different owner may require authenticated checkout followed by `uses: ./adr2skill`; action cannot use input token to grant access to its own download. Keep repo private until sharing policy chosen.
 
