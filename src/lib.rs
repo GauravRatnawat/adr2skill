@@ -86,7 +86,11 @@ fn group_skill(tag: &str, members: &[&Adr]) -> Skill {
         .collect();
     let body = members
         .iter()
-        .map(|adr| format!("# {}\n\n{}", adr.topic, adr.decision))
+        .map(|adr| match adr.decision.starts_with("# ") {
+            // Whole-body fallback already carries its title.
+            true => adr.decision.clone(),
+            false => format!("# {}\n\n{}", adr.topic, adr.decision),
+        })
         .collect::<Vec<_>>()
         .join("\n\n");
     Skill {

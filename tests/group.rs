@@ -153,3 +153,19 @@ fn tag_clashing_with_untagged_skill_fails_before_writes() {
     assert!(!out.exists());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn fallback_body_keeps_single_title_in_group() {
+    let (root, adrs, out) = dirs("fallback");
+    fs::write(
+        adrs.join("0001.md"),
+        "---\ntags: [kafka]\n---\n# Kafka notes\n\nUse Kafka.\n",
+    )
+    .unwrap();
+
+    build_dir(&adrs, &out).unwrap();
+
+    let skill = fs::read_to_string(out.join("kafka/SKILL.md")).unwrap();
+    assert_eq!(skill.matches("# Kafka notes").count(), 1, "{skill}");
+    fs::remove_dir_all(root).unwrap();
+}
