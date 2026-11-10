@@ -36,6 +36,19 @@ Status comes from YAML header, Status heading, or leading body metadata. Superse
 
 Name uses ASCII title slug, then filename, then `adr`, capped at 64 chars. Duplicate names fail before writes. Source files stay untouched.
 
+### Group by tag
+
+Front matter `tags` groups ADRs. Each tag becomes one skill named after tag slug; members appear as `#` sections in filename order. ADR without tags keeps own skill.
+
+```yaml
+---
+status: accepted
+tags: [kafka, messaging]   # or `tags: kafka, messaging`, or `- kafka` list
+---
+```
+
+ADR with two tags lands in both skills. Tag matching untagged ADR's name fails before writes. Group metadata lists every member file and hash, comma separated. Any member change marks group `stale`; all members retired removes group. Description lists member titles, capped at 1024 chars. Big groups dilute routing; prefer narrow tags.
+
 ## GitHub ADRs
 
 CLI takes local folders. Clone source first. Replace placeholders with repo, reviewed commit SHA and actual ADR subfolder:
@@ -70,7 +83,7 @@ Check exits 1 on drift. Review ADR diff, then repeat `build`. Run rebuild separa
 | `retired` | Intact owned skill has no active ADR |
 | `edited` | Expected output changed or belongs to other source; also tracks edited retired output while marker remains |
 
-Build replaces only intact output owned by same source folder. Removes intact retired skills; preserves unrelated files. Hand edits cause clash at expected path. Edit ADR and rebuild instead. Direct output root, skill folder and skill file links refused. Keep output tree stable during build.
+Build replaces only intact output owned by same source identity. Removes intact retired skills; preserves unrelated files. Hand edits cause clash at expected path. Edit ADR and rebuild instead. Direct output root, skill folder and skill file links refused. Keep output tree stable during build.
 
 Each built skill has custom metadata:
 
@@ -83,7 +96,32 @@ metadata:
 
 Filename relative to input folder. Any source byte change asks rebuild, even dropped history. FNV hash detects accidental drift, provides no security proof. Fields belong to adr2skill, not universal provenance standard.
 
-Ownership footer tied to canonical source folder. Before rebuilding copied output in new checkout, move old generated folders aside. Same applies to older unmarked output. No automatic takeover. Missing or changed ownership marker can prevent tracking retired files. Check sees local source only.
+Default ownership tied to canonical source folder. For CI or moved checkouts, use same stable name on every build and check:
+
+```bash
+adr2skill build /path/to/adrs .apm/skills --source team/architecture
+adr2skill check /path/to/adrs .apm/skills --source team/architecture
+```
+
+Choose unique name per source set; do not include commit SHA or local path. Name keeps output ownership portable; it does not fetch source or pin source revision. Record reviewed source and generator commits in sync tooling. Blank names fail. Output made without `--source` needs manual move-aside before switching to named ownership. Same applies to older unmarked output. Missing or changed marker can prevent tracking retired files. Check sees local source only.
+
+## GitHub Action
+
+After source and target checkouts, one step builds generator and updates skills:
+
+```yaml
+- uses: GauravRatnawat/adr2skill@FULL_REVIEWED_COMMIT_SHA
+  with:
+    source-directory: adr-source/adr
+    skills-directory: .apm/skills
+    source-id: team/architecture
+```
+
+Action sets up Rust, builds locked generator, then runs build and check. No model or APM needed. Changes stay in runner workspace; caller handles PR or artifact upload.
+
+Separate ADR and skills repos: skills repo pulls. [Sync workflow](examples/github/sync-skills.yml) runs on schedule, manual run or `repository_dispatch` from ADR repo, checks out ADRs read-only, rebuilds skills and opens one PR with ADR commit in body. Write access stays in skills repo.
+
+Private GitHub action access must allow caller repo. Private action under different owner may require authenticated checkout followed by `uses: ./adr2skill`; action cannot use input token to grant access to its own download. Keep repo private until sharing policy chosen.
 
 ## Use in agent-control with APM
 

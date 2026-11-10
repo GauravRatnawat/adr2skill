@@ -1,6 +1,6 @@
 mod check;
 pub mod eval;
-pub use check::check_dir;
+pub use check::{check_dir, check_dir_with_source};
 
 use std::{
     fs, io,
@@ -10,6 +10,8 @@ use std::{
 /// Statuses whose decision an agent must not follow.
 const INACTIVE_STATUSES: [&str; 3] = ["superseded", "rejected", "deprecated"];
 const MAX_SKILL_NAME_LEN: usize = 64;
+/// Agent skill spec caps `description` at 1024 characters.
+const MAX_DESCRIPTION_LEN: usize = 1024;
 
 #[derive(Debug, PartialEq)]
 pub struct Skill {
@@ -20,11 +22,19 @@ pub struct Skill {
 }
 
 pub fn to_skill(text: &str) -> Option<Skill> {
-    convert(text, "adr")
+    parse(text, "adr").map(|adr| single_skill(&adr))
+}
+
+/// One active ADR, reduced to what a skill needs.
+struct Adr {
+    name: String,
+    topic: String,
+    decision: String,
+    tags: Vec<String>,
 }
 
 /// `fallback_name` is used when the title has no ASCII letters or digits to slug.
-fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
+fn parse(text: &str, fallback_name: &str) -> Option<Adr> {
     let (meta, body) = split_frontmatter(text);
     let status = status(meta)
         .or_else(|| body_status(body))
@@ -36,35 +46,112 @@ fn convert(text: &str, fallback_name: &str) -> Option<Skill> {
         .lines()
         .find_map(|line| line.strip_prefix("# "))
         .map(strip_number)
-        .unwrap_or("adr");
-    let decision = decision(body);
-    let decision = decision.as_str();
-    // ponytail: template description, `eval` will measure whether it fires well enough
-    let description = format!(
-        "Apply when work touches {}. Team decision: {}",
-        topic.to_lowercase(),
-        first_line(decision)
-    );
-    let name = Some(slug(topic))
+        .unwrap_or("adr")
+        .to_string();
+    let name = Some(slug(&topic))
         .filter(|name| !name.is_empty())
         .or_else(|| Some(slug(fallback_name)).filter(|name| !name.is_empty()))
         .unwrap_or_else(|| "adr".to_string());
-    let markdown = format!(
-        "---\nname: {name}\ndescription: {}\n---\n\n{decision}\n",
-        yaml_quoted(&description)
+    Some(Adr {
+        name,
+        decision: decision(body),
+        topic,
+        tags: tags(meta),
+    })
+}
+
+fn single_skill(adr: &Adr) -> Skill {
+    // ponytail: template description, `eval` will measure whether it fires well enough
+    let description = format!(
+        "Apply when work touches {}. Team decision: {}",
+        adr.topic.to_lowercase(),
+        first_line(&adr.decision)
     );
-    Some(Skill { name, markdown })
+    Skill {
+        name: adr.name.clone(),
+        markdown: skill_markdown(&adr.name, &description, &adr.decision),
+    }
+}
+
+/// All ADRs sharing `tag`, one `#` section each, in filename order.
+fn group_skill(tag: &str, members: &[&Adr]) -> Skill {
+    let topics = members
+        .iter()
+        .map(|adr| adr.topic.to_lowercase())
+        .collect::<Vec<_>>()
+        .join("; ");
+    let description: String = format!("Apply when work touches {tag}. Team decisions: {topics}")
+        .chars()
+        .take(MAX_DESCRIPTION_LEN)
+        .collect();
+    let body = members
+        .iter()
+        .map(|adr| match adr.decision.starts_with("# ") {
+            // Whole-body fallback already carries its title.
+            true => adr.decision.clone(),
+            false => format!("# {}\n\n{}", adr.topic, adr.decision),
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    Skill {
+        name: tag.to_string(),
+        markdown: skill_markdown(tag, &description, &body),
+    }
+}
+
+fn skill_markdown(name: &str, description: &str, body: &str) -> String {
+    format!(
+        "---\nname: {name}\ndescription: {}\n---\n\n{body}\n",
+        yaml_quoted(description)
+    )
+}
+
+/// Front matter `tags: [a, b]`, `tags: a, b` or a `- a` list, slugged and deduplicated.
+fn tags(meta: &str) -> Vec<String> {
+    let mut lines = meta.lines();
+    while let Some(line) = lines.next() {
+        let Some(rest) = line.strip_prefix("tags:").map(str::trim) else {
+            continue;
+        };
+        let items: Vec<&str> = match rest.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+            Some(inner) => inner.split(',').collect(),
+            None if rest.is_empty() => lines
+                .map_while(|l| l.trim_start().strip_prefix("- "))
+                .collect(),
+            None => rest.split(',').collect(),
+        };
+        let mut tags: Vec<String> = Vec::new();
+        for tag in items
+            .iter()
+            .map(|t| slug(t.trim().trim_matches(['"', '\''])))
+        {
+            if !tag.is_empty() && !tags.contains(&tag) {
+                tags.push(tag);
+            }
+        }
+        return tags;
+    }
+    Vec::new()
 }
 
 /// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
 pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
+    build_dir_with_source(adr_dir, out, None)
+}
+
+/// Build with stable source name when checkout paths change.
+pub fn build_dir_with_source(
+    adr_dir: &Path,
+    out: &Path,
+    source: Option<&str>,
+) -> io::Result<Vec<String>> {
     match fs::symlink_metadata(out) {
         Ok(meta) if !meta.is_dir() => return Err(output_collision(out)),
         Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
         _ => {}
     }
     let skills = prepare(adr_dir)?;
-    let source = source_id(adr_dir)?;
+    let source = source_id(adr_dir, source)?;
     write_skills(out, &source, skills)
 }
 
@@ -75,29 +162,61 @@ fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     paths.retain(|p| p.extension().is_some_and(|ext| ext == "md"));
     paths.sort();
 
-    // Convert everything before writing anything, so a clash leaves the output untouched.
-    let mut skills: Vec<(Skill, PathBuf)> = Vec::new();
+    let mut adrs: Vec<(Adr, PathBuf, String)> = Vec::new();
     for path in paths {
         let stem = path
             .file_stem()
             .map(|s| s.to_string_lossy())
             .unwrap_or_default();
         let text = fs::read_to_string(&path)?;
-        let Some(mut skill) = convert(&text, &stem) else {
-            continue;
+        if let Some(adr) = parse(&text, &stem) {
+            adrs.push((adr, path, text));
+        }
+    }
+
+    // Untagged ADR keeps own skill; each tag collects its ADRs into one.
+    let mut units: Vec<(Skill, Vec<usize>)> = Vec::new();
+    let mut groups: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
+    for (i, (adr, _, _)) in adrs.iter().enumerate() {
+        if adr.tags.is_empty() {
+            units.push((single_skill(adr), vec![i]));
+        }
+        for tag in &adr.tags {
+            groups.entry(tag).or_default().push(i);
+        }
+    }
+    for (tag, members) in groups {
+        let refs: Vec<&Adr> = members.iter().map(|&i| &adrs[i].0).collect();
+        units.push((group_skill(tag, &refs), members));
+    }
+
+    // Convert everything before writing anything, so a clash leaves the output untouched.
+    let mut skills: Vec<(Skill, PathBuf)> = Vec::new();
+    for (mut skill, members) in units {
+        let list = |part: &dyn Fn(&(Adr, PathBuf, String)) -> String| {
+            members
+                .iter()
+                .map(|&i| part(&adrs[i]))
+                .collect::<Vec<_>>()
+                .join(", ")
         };
         let metadata = format!(
-            "\nmetadata:\n  adr2skill-source: {}\n  adr2skill-source-hash: \"fnv1a64:{:016x}\"\n  adr2skill-generator: \"{}\"\n---\n",
-            yaml_quoted(&path.file_name().unwrap().to_string_lossy()),
-            checksum(&text),
+            "\nmetadata:\n  adr2skill-source: {}\n  adr2skill-source-hash: \"{}\"\n  adr2skill-generator: \"{}\"\n---\n",
+            yaml_quoted(&list(&|(_, path, _)| path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .into_owned())),
+            list(&|(_, _, text)| format!("fnv1a64:{:016x}", checksum(text))),
             env!("CARGO_PKG_VERSION")
         );
         skill.markdown = skill.markdown.replacen("\n---\n", &metadata, 1);
+        let path = adrs[members[0]].1.clone();
         if let Some((_, first)) = skills.iter().find(|(s, _)| s.name == skill.name) {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 format!(
-                    "{} and {} both become skill `{}`; give one a different title",
+                    "{} and {} both become skill `{}`; change a title or tag",
                     first.display(),
                     path.display(),
                     skill.name
@@ -110,7 +229,21 @@ fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     Ok(skills)
 }
 
-fn source_id(adr_dir: &Path) -> io::Result<String> {
+fn source_id(adr_dir: &Path, source: Option<&str>) -> io::Result<String> {
+    if let Some(name) = source {
+        if name.trim().is_empty() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "source name empty",
+            ));
+        }
+        return Ok(format!(
+            "named-{}",
+            name.bytes()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        ));
+    }
     Ok(fs::canonicalize(adr_dir)?
         .as_os_str()
         .as_encoded_bytes()
