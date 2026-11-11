@@ -1,6 +1,8 @@
-# Optional APM sample
+# APM example
 
-Needs Rust and Microsoft APM. Tested APM 0.30.0.
+This folder shows how to ship ADR skills as a [Microsoft APM](https://github.com/microsoft/apm) package. It is optional. You need Rust and APM (tested with 0.30.0).
+
+## Build the package
 
 From this folder:
 
@@ -9,9 +11,11 @@ apm run build
 apm run check
 ```
 
-Build reads `../adr`, writes three skills under `.apm/skills`. Check writes nothing. Manifest uses `includes: auto` to ship skills.
+`build` reads the sample ADRs in `../adr` and writes three skills to `.apm/skills`. `check` confirms they are current and writes nothing. `includes: auto` in `apm.yml` ships everything under `.apm/skills`.
 
-In separate consumer project's `apm.yml`:
+## Install it in another project
+
+Add the package to that project's `apm.yml`:
 
 ```yaml
 name: my-project
@@ -21,7 +25,7 @@ dependencies:
     - /absolute/path/to/adr2skill/examples/apm
 ```
 
-Run from consumer:
+Then, from that project:
 
 ```bash
 apm install --target claude,codex
@@ -29,10 +33,14 @@ apm install --frozen --target claude,codex
 apm audit --ci --no-policy
 ```
 
-Commit consumer manifest and generated lock together. `--no-policy` keeps this smoke focused on integrity; normal audit can use org policy. Skills land in `.claude/skills` and shared `.agents/skills`, metadata intact.
+Skills land in `.claude/skills` and `.agents/skills`. Commit `apm.yml` and the lockfile together. `--no-policy` skips your organisation's policy checks; drop it if you have a policy repo.
 
-For team use, commit built `.apm/skills` in source package. Replace local dependency with reviewed Git pin such as `owner/repo/path#<full-commit-sha>`. Review updates through `apm update`, then install and audit. Run ADR check and rebuild in source checkout before updating consumers.
+## Use it for a real team
 
-Demo ignores generated skills and install state. Installing demo from Git without building it first supplies no skills. No package published here.
+1. Commit the built `.apm/skills` folder in the package. This demo ignores it, so installing the demo from Git gives you no skills.
+2. In consumers, replace the local path with a pinned Git reference such as `owner/repo/path#<full commit SHA>`.
+3. When ADRs change, run `check` and `build` in the package first, then `apm update`, `apm install` and `apm audit` in consumers.
 
-Optional `apm pack --offline` creates plugin bundle. APM 0.30.0 local-only bundle lacked embedded lockfile despite success message; install skipped integrity check. Prefer manifest flow above. [Recorded proof](../../validation/apm.md) keeps bundle test details.
+## Known issue
+
+`apm pack --offline` (APM 0.30.0) makes a bundle without a lockfile, even though it reports success. Installing that bundle skips the integrity check. Use the manifest flow above instead. Details are in the [validation notes](../../validation/apm.md).

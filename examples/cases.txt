@@ -1,4 +1,5 @@
-# Six positive and six negative cases. One task, one choice.
+# Format: `skill-name: task`, or `none: task` when no skill should load.
+# Six tasks should load a skill and six should not.
 use-postgresql-for-service-data: Add an invoices table and a migration.
 use-postgresql-for-service-data: Save an order and its items in one atomic transaction.
 return-problem-details-for-http-errors: Map invalid request fields to our HTTP error response.

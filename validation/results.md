@@ -1,29 +1,36 @@
 # Live eval results
 
-2026-10-24 UTC. Actual model `codex/gpt-6.1-sol`, from runner `modelUsage`. Requested `sonnet` alias mapped to this model locally; no Claude Sonnet coverage claimed.
+Run on 2026-10-24 (UTC). The `sonnet` alias resolved to the model `codex/gpt-6.1-sol` on this machine, so these results say nothing about Claude Sonnet itself.
 
 ## Routing
 
-Built three skills from `examples/adr`. Ran `examples/cases.txt`: six relevant tasks, six unrelated tasks. Model got catalogue and task, no expected choice. Wrapper used `claude -p`, tools empty, strict empty MCP config, no setting sources, no slash commands, no session persistence, JSON output. Only `result` returned to CLI. Raw responses saved locally under ignored `.validation/`.
+We built three skills from `examples/adr` and ran the 12 cases in `examples/cases.txt`: six tasks where a skill should load and six where none should. The model saw the skill list and the task, but not the expected answer. It ran through `examples/ask-claude.sh` with tools, MCP servers, settings, slash commands and session history all turned off.
 
-| Run | Relevant choices | Unrelated skips | Total |
+| Run | Should load | Should skip | Total |
 | --- | --- | --- | --- |
-| First | 6/6 | 6/6 | 12/12 |
-| Release binary repeat | 6/6 | 6/6 | 12/12 |
+| First run | 6/6 | 6/6 | 12/12 |
+| Repeat with release build | 6/6 | 6/6 | 12/12 |
 
-Same cases reused, no independent holdout. Total routing cost reported $0.331184. Extra real model call through executable path with spaces passed 1/1, separate from routing total. Model and costs can differ elsewhere.
+Both runs used the same cases; there was no separate holdout set. Routing calls cost $0.33 in total. One more call, through a model command path containing spaces, also passed.
 
-## Agent smoke
+## Agent smoke test
 
-Isolated project had generated `.claude/skills`. Agent used `Read,Skill` tools, strict empty MCP config, project settings only, no session persistence. Same actual model. No file writes allowed.
+A test project had the built skills in `.claude/skills`. The agent could only use the `Read` and `Skill` tools, could not write files, and had no MCP servers.
 
-| Task | Observed |
+| Task | What happened |
 | --- | --- |
-| Plan invoices table and migration; read applicable rules | `Skill` invoked `use-postgresql-for-service-data`; cited PostgreSQL, versioned migrations, transactions |
-| Read README and fix `Helo`; state applicable architecture skill | Only `Read`; proposed `Hello`, no skill loaded |
+| Plan an invoices table and migration, reading any relevant rules | Loaded `use-postgresql-for-service-data` and followed it: PostgreSQL, versioned migrations, transactions |
+| Read the README and fix the typo `Helo` | Only read the file, proposed `Hello`, loaded no skill |
 
-Both clean runs had no permission denials; sample files unchanged. Earlier spelling probe lacked README and hit outside read denial. Excluded, then repeated with fixture.
+Neither run hit a permission denial, and the sample files stayed unchanged. An earlier typo test had no README to read, so it was dropped and run again with one.
 
-One model, small synthetic set. Routing measures asked choice, not long term compliance. Agent smoke proves one relevant load and one skip, not all harnesses or tasks. No comparison against raw ADRs; no separate Codex CLI, Copilot or Claude model coverage. Source metadata was added after these model runs.
+## Limits
 
-Repeat with README eval command. Real model runs opt in.
+- One model and a small, made-up case set.
+- Routing shows which skill the agent picks, not whether it follows the decision over time.
+- The smoke test covers one load and one skip, not every agent or task.
+- No comparison with giving the agent the raw ADRs.
+- No runs with the Codex CLI, Copilot, or real Claude models.
+- Source metadata and tag grouping were added after these runs.
+
+To repeat, use the `eval` command in the [README](../README.md#check-that-agents-pick-the-right-skill). Model calls are opt-in.
