@@ -32,7 +32,7 @@ fn main() -> ExitCode {
 }
 
 fn build(adr_dir: &str, out: &str, source: Option<&str>) -> ExitCode {
-    match adr2skill::build_dir_with_source(Path::new(adr_dir), Path::new(out), source) {
+    match adr2skill::build_dir(Path::new(adr_dir), Path::new(out), source) {
         Ok(names) => {
             for name in names {
                 println!("{name}");
@@ -44,7 +44,7 @@ fn build(adr_dir: &str, out: &str, source: Option<&str>) -> ExitCode {
 }
 
 fn check(adr_dir: &str, out: &str, source: Option<&str>) -> ExitCode {
-    match adr2skill::check_dir_with_source(Path::new(adr_dir), Path::new(out), source) {
+    match adr2skill::check_dir(Path::new(adr_dir), Path::new(out), source) {
         Ok(drift) if drift.is_empty() => {
             println!("Skills current.");
             ExitCode::SUCCESS
@@ -76,8 +76,8 @@ fn run_eval(skills_dir: &str, cases_file: &str, ask: &str) -> ExitCode {
     for miss in &report.misses {
         println!("MISS {miss}");
     }
-    println!("{}/{} passed", report.passed, report.total);
-    if report.passed == report.total {
+    println!("{}/{} passed", report.passed, cases.len());
+    if report.misses.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

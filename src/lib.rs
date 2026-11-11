@@ -1,6 +1,6 @@
 mod check;
 pub mod eval;
-pub use check::{check_dir, check_dir_with_source};
+pub use check::check_dir;
 
 use std::{
     fs, io,
@@ -143,16 +143,8 @@ fn without_comment(value: &str) -> &str {
 }
 
 /// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
-pub fn build_dir(adr_dir: &Path, out: &Path) -> io::Result<Vec<String>> {
-    build_dir_with_source(adr_dir, out, None)
-}
-
-/// Build with stable source name when checkout paths change.
-pub fn build_dir_with_source(
-    adr_dir: &Path,
-    out: &Path,
-    source: Option<&str>,
-) -> io::Result<Vec<String>> {
+/// `source` names the ADR set so ownership survives checkout moves; `None` uses the folder path.
+pub fn build_dir(adr_dir: &Path, out: &Path, source: Option<&str>) -> io::Result<Vec<String>> {
     match fs::symlink_metadata(out) {
         Ok(meta) if !meta.is_dir() => return Err(output_collision(out)),
         Err(err) if err.kind() != io::ErrorKind::NotFound => return Err(err),
@@ -212,21 +204,18 @@ fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     // Convert everything before writing anything, so a clash leaves the output untouched.
     let mut skills: Vec<(Skill, PathBuf)> = Vec::new();
     for (mut skill, members) in units {
-        let list = |part: &dyn Fn(&(Adr, PathBuf, String)) -> String| {
-            members
-                .iter()
-                .map(|&i| part(&adrs[i]))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
+        let (files, hashes): (Vec<_>, Vec<_>) = members
+            .iter()
+            .map(|&i| {
+                let (_, path, text) = &adrs[i];
+                let file = path.file_name().unwrap().to_string_lossy().into_owned();
+                (file, format!("fnv1a64:{:016x}", checksum(text)))
+            })
+            .unzip();
         let metadata = format!(
             "\nmetadata:\n  adr2skill-source: {}\n  adr2skill-source-hash: \"{}\"\n  adr2skill-generator: \"{}\"\n---\n",
-            yaml_quoted(&list(&|(_, path, _)| path
-                .file_name()
-                .unwrap()
-                .to_string_lossy()
-                .into_owned())),
-            list(&|(_, _, text)| format!("fnv1a64:{:016x}", checksum(text))),
+            yaml_quoted(&files.join(", ")),
+            hashes.join(", "),
             env!("CARGO_PKG_VERSION")
         );
         skill.markdown = skill.markdown.replacen("\n---\n", &metadata, 1);
@@ -256,19 +245,15 @@ fn source_id(adr_dir: &Path, source: Option<&str>) -> io::Result<String> {
                 "source name empty",
             ));
         }
-        return Ok(format!(
-            "named-{}",
-            name.bytes()
-                .map(|byte| format!("{byte:02x}"))
-                .collect::<String>()
-        ));
+        return Ok(format!("named-{}", hex(name.as_bytes())));
     }
-    Ok(fs::canonicalize(adr_dir)?
+    Ok(hex(fs::canonicalize(adr_dir)?
         .as_os_str()
-        .as_encoded_bytes()
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect())
+        .as_encoded_bytes()))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn write_skills(

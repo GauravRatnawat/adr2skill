@@ -45,7 +45,7 @@ fn evaluate_scores_each_answer_and_lists_misses() {
     })
     .unwrap();
 
-    assert_eq!((report.passed, report.total), (1, 2));
+    assert_eq!((report.passed, report.misses.len()), (1, 1));
     assert_eq!(
         report.misses,
         vec!["expected none, got use-postgresql: fix a README typo".to_string()]
