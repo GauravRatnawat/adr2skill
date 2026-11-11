@@ -110,13 +110,16 @@ fn skill_markdown(name: &str, description: &str, body: &str) -> String {
 fn tags(meta: &str) -> Vec<String> {
     let mut lines = meta.lines();
     while let Some(line) = lines.next() {
-        let Some(rest) = line.strip_prefix("tags:").map(str::trim) else {
+        let Some(rest) = line
+            .strip_prefix("tags:")
+            .map(|rest| without_comment(rest).trim())
+        else {
             continue;
         };
         let items: Vec<&str> = match rest.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
             Some(inner) => inner.split(',').collect(),
             None if rest.is_empty() => lines
-                .map_while(|l| l.trim_start().strip_prefix("- "))
+                .map_while(|l| l.trim_start().strip_prefix("- ").map(without_comment))
                 .collect(),
             None => rest.split(',').collect(),
         };
@@ -132,6 +135,11 @@ fn tags(meta: &str) -> Vec<String> {
         return tags;
     }
     Vec::new()
+}
+
+/// YAML comment starts at ` #`; `c#` inside a value stays.
+fn without_comment(value: &str) -> &str {
+    value.split_once(" #").map_or(value, |(kept, _)| kept)
 }
 
 /// Write `<out>/<name>/SKILL.md` for every active ADR (`*.md`) in `adr_dir`; return the names written.
@@ -177,7 +185,18 @@ fn prepare(adr_dir: &Path) -> io::Result<Vec<(Skill, PathBuf)>> {
     // Untagged ADR keeps own skill; each tag collects its ADRs into one.
     let mut units: Vec<(Skill, Vec<usize>)> = Vec::new();
     let mut groups: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
-    for (i, (adr, _, _)) in adrs.iter().enumerate() {
+    for (i, (adr, path, _)) in adrs.iter().enumerate() {
+        // Group metadata joins member names with `, `, so a comma would make the list ambiguous.
+        if !adr.tags.is_empty()
+            && path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().contains(','))
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("{} has comma in name; rename tagged ADR", path.display()),
+            ));
+        }
         if adr.tags.is_empty() {
             units.push((single_skill(adr), vec![i]));
         }

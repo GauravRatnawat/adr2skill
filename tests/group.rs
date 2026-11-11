@@ -169,3 +169,37 @@ fn fallback_body_keeps_single_title_in_group() {
     assert_eq!(skill.matches("# Kafka notes").count(), 1, "{skill}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn yaml_comment_after_tag_is_not_part_of_tag() {
+    let (root, adrs, out) = dirs("comment");
+    fs::write(
+        adrs.join("0001.md"),
+        adr("tags: kafka # infra\n", "Topics", "Prefix."),
+    )
+    .unwrap();
+    fs::write(
+        adrs.join("0002.md"),
+        adr("tags:\n  - kafka # infra\n", "Retention", "Seven days."),
+    )
+    .unwrap();
+
+    assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["kafka".to_string()]);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn tagged_adr_with_comma_in_filename_fails_before_writes() {
+    let (root, adrs, out) = dirs("comma");
+    fs::write(
+        adrs.join("0001-a, b.md"),
+        adr("tags: [kafka]\n", "Topics", "Prefix."),
+    )
+    .unwrap();
+
+    let err = build_dir(&adrs, &out).unwrap_err();
+
+    assert!(err.to_string().contains("comma"), "{err}");
+    assert!(!out.exists());
+    fs::remove_dir_all(root).unwrap();
+}

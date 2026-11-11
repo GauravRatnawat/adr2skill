@@ -47,7 +47,7 @@ tags: [kafka, messaging]   # or `tags: kafka, messaging`, or `- kafka` list
 ---
 ```
 
-ADR with two tags lands in both skills. Tag matching untagged ADR's name fails before writes. Group metadata lists every member file and hash, comma separated. Any member change marks group `stale`; all members retired removes group. Description lists member titles, capped at 1024 chars. Big groups dilute routing; prefer narrow tags.
+ADR with two tags lands in both skills. Tag matching untagged ADR's name fails before writes. Group metadata lists every member file and hash, comma separated; tagged ADR filename with comma fails before writes. YAML ` #` comments after tags ignored. Any member change marks group `stale`; all members retired removes group. Description lists member titles, capped at 1024 chars. Big groups dilute routing; prefer narrow tags.
 
 ## GitHub ADRs
 
