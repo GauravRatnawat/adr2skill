@@ -109,7 +109,7 @@ fn build_dir_writes_one_skill_folder_per_active_adr() {
     fs::write(adrs.join("0001-json.md"), ACCEPTED_MADR).unwrap();
     fs::write(adrs.join("0002-xml.md"), SUPERSEDED_MADR).unwrap();
 
-    let written = build_dir(&adrs, &out).unwrap();
+    let written = build_dir(&adrs, &out, None).unwrap();
 
     assert_eq!(written, vec!["use-json-for-service-payloads".to_string()]);
     let skill = fs::read_to_string(out.join("use-json-for-service-payloads/SKILL.md")).unwrap();
@@ -127,12 +127,12 @@ fn rebuild_removes_only_untouched_skills_owned_by_same_source() {
     let source = adrs.join("0001.md");
     fs::write(&source, ACCEPTED_MADR).unwrap();
     fs::write(other.join("0002.md"), NYGARD).unwrap();
-    build_dir(&adrs, &out).unwrap();
-    build_dir(&other, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
+    build_dir(&other, &out, None).unwrap();
     let original = out.join("use-json-for-service-payloads/SKILL.md");
     let renamed = ACCEPTED_MADR.replace("# Use JSON for service payloads", "# Use JSON");
     fs::write(&source, &renamed).unwrap();
-    assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["use-json"]);
+    assert_eq!(build_dir(&adrs, &out, None).unwrap(), vec!["use-json"]);
     assert!(!original.exists());
     assert!(out.join("use-postgresql-for-persistence/SKILL.md").exists());
 
@@ -144,24 +144,24 @@ fn rebuild_removes_only_untouched_skills_owned_by_same_source() {
         renamed.replace("status: accepted", "status: superseded"),
     )
     .unwrap();
-    assert!(build_dir(&adrs, &out).unwrap().is_empty());
+    assert!(build_dir(&adrs, &out, None).unwrap().is_empty());
     assert_eq!(fs::read_to_string(&current).unwrap(), edited);
 
     fs::remove_file(&current).unwrap();
     fs::remove_dir(current.parent().unwrap()).unwrap();
     fs::write(&source, &renamed).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     fs::write(
         &source,
         renamed.replace("status: accepted", "status: superseded"),
     )
     .unwrap();
-    assert!(build_dir(&adrs, &out).unwrap().is_empty());
+    assert!(build_dir(&adrs, &out, None).unwrap().is_empty());
     assert!(!current.exists());
     fs::write(&source, &renamed).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     fs::remove_file(&source).unwrap();
-    assert!(build_dir(&adrs, &out).unwrap().is_empty());
+    assert!(build_dir(&adrs, &out, None).unwrap().is_empty());
     assert!(!current.exists());
     fs::remove_dir_all(&root).unwrap();
 }
@@ -173,7 +173,7 @@ fn build_refuses_existing_skill_collisions_before_any_changes() {
     fs::create_dir_all(&adrs).unwrap();
     fs::create_dir_all(&other).unwrap();
     fs::write(adrs.join("0000.md"), NYGARD).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     let stale = out.join("use-postgresql-for-persistence/SKILL.md");
     let stale_bytes = fs::read(&stale).unwrap();
     fs::remove_file(adrs.join("0000.md")).unwrap();
@@ -186,25 +186,25 @@ fn build_refuses_existing_skill_collisions_before_any_changes() {
     let target = out.join("use-json-for-service-payloads/SKILL.md");
     fs::create_dir_all(target.parent().unwrap()).unwrap();
     fs::write(&target, "Private skill.\n").unwrap();
-    assert!(build_dir(&adrs, &out).is_err());
+    assert!(build_dir(&adrs, &out, None).is_err());
     assert_eq!(fs::read_to_string(&target).unwrap(), "Private skill.\n");
     assert_eq!(fs::read(&stale).unwrap(), stale_bytes);
     assert!(!out.join("fresh").exists());
 
     fs::remove_dir_all(target.parent().unwrap()).unwrap();
     fs::write(other.join("0001.md"), ACCEPTED_MADR).unwrap();
-    build_dir(&other, &out).unwrap();
+    build_dir(&other, &out, None).unwrap();
     let other_bytes = fs::read(&target).unwrap();
-    assert!(build_dir(&adrs, &out).is_err());
+    assert!(build_dir(&adrs, &out, None).is_err());
     assert_eq!(fs::read(&target).unwrap(), other_bytes);
     assert!(!out.join("fresh").exists());
 
     fs::remove_dir_all(target.parent().unwrap()).unwrap();
-    build_dir(&adrs, &out).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     let edited = format!("{}\nHand edit.\n", fs::read_to_string(&target).unwrap());
     fs::write(&target, &edited).unwrap();
-    assert!(build_dir(&adrs, &out).is_err());
+    assert!(build_dir(&adrs, &out, None).is_err());
     assert_eq!(fs::read_to_string(&target).unwrap(), edited);
     fs::remove_dir_all(&root).unwrap();
 }
@@ -218,15 +218,15 @@ fn output_symlinks_never_redirect_writes_or_cleanup() {
     fs::create_dir_all(&adrs).unwrap();
     let source = adrs.join("0001.md");
     fs::write(&source, ACCEPTED_MADR).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     let target = out.join("use-json-for-service-payloads/SKILL.md");
     let original = fs::read(&target).unwrap();
     symlink(&out, &link).unwrap();
     fs::write(&source, SUPERSEDED_MADR).unwrap();
-    assert!(build_dir(&adrs, &link).is_err());
+    assert!(build_dir(&adrs, &link, None).is_err());
     assert_eq!(fs::read(&target).unwrap(), original);
     fs::write(&source, ACCEPTED_MADR.replace("JSON", "CSV")).unwrap();
-    assert!(build_dir(&adrs, &link).is_err());
+    assert!(build_dir(&adrs, &link, None).is_err());
     assert!(!out.join("use-csv-for-service-payloads").exists());
     fs::remove_file(&link).unwrap();
 
@@ -234,17 +234,17 @@ fn output_symlinks_never_redirect_writes_or_cleanup() {
     fs::rename(target.parent().unwrap(), &outside).unwrap();
     symlink(&outside, target.parent().unwrap()).unwrap();
     fs::write(&source, ACCEPTED_MADR).unwrap();
-    assert!(build_dir(&adrs, &out).is_err());
+    assert!(build_dir(&adrs, &out, None).is_err());
     fs::write(&source, SUPERSEDED_MADR).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     assert_eq!(fs::read(outside.join("SKILL.md")).unwrap(), original);
     fs::remove_file(target.parent().unwrap()).unwrap();
     fs::create_dir_all(target.parent().unwrap()).unwrap();
     symlink(outside.join("SKILL.md"), &target).unwrap();
     fs::write(&source, ACCEPTED_MADR).unwrap();
-    assert!(build_dir(&adrs, &out).is_err());
+    assert!(build_dir(&adrs, &out, None).is_err());
     fs::write(&source, SUPERSEDED_MADR).unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
     assert!(
         fs::symlink_metadata(&target)
             .unwrap()
@@ -263,7 +263,7 @@ fn build_dir_refuses_two_adrs_with_the_same_title_and_writes_nothing() {
     fs::write(adrs.join("0001-json.md"), ACCEPTED_MADR).unwrap();
     fs::write(adrs.join("0009-json-again.md"), ACCEPTED_MADR).unwrap();
 
-    let err = build_dir(&adrs, &out).unwrap_err().to_string();
+    let err = build_dir(&adrs, &out, None).unwrap_err().to_string();
 
     assert!(
         err.contains("0001-json.md") && err.contains("0009-json-again.md"),
@@ -281,7 +281,7 @@ fn build_dir_names_skill_after_file_when_title_has_no_ascii_letters() {
     let japanese = ACCEPTED_MADR.replace("# Use JSON for service payloads", "# ログの形式");
     fs::write(adrs.join("0007-Logging.md"), japanese).unwrap();
 
-    let written = build_dir(&adrs, &out).unwrap();
+    let written = build_dir(&adrs, &out, None).unwrap();
 
     assert_eq!(written, vec!["0007-logging".to_string()]);
     let skill = fs::read_to_string(out.join("0007-logging/SKILL.md")).unwrap();
@@ -297,7 +297,10 @@ fn build_dir_never_writes_an_empty_skill_name() {
     let japanese = ACCEPTED_MADR.replace("# Use JSON for service payloads", "# ログの形式");
     fs::write(adrs.join("ログ.md"), japanese).unwrap();
 
-    assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["adr".to_string()]);
+    assert_eq!(
+        build_dir(&adrs, &out, None).unwrap(),
+        vec!["adr".to_string()]
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 

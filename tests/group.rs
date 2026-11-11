@@ -37,7 +37,7 @@ fn adrs_sharing_tag_become_one_skill() {
     )
     .unwrap();
 
-    let names = build_dir(&adrs, &out).unwrap();
+    let names = build_dir(&adrs, &out, None).unwrap();
 
     assert_eq!(names, vec!["kafka".to_string()]);
     let skill = fs::read_to_string(out.join("kafka/SKILL.md")).unwrap();
@@ -57,7 +57,7 @@ fn untagged_adr_keeps_own_skill_next_to_group() {
     .unwrap();
     fs::write(adrs.join("0002.md"), adr("", "Use JSON logs", "Log JSON.")).unwrap();
 
-    let names = build_dir(&adrs, &out).unwrap();
+    let names = build_dir(&adrs, &out, None).unwrap();
 
     assert_eq!(
         names,
@@ -75,7 +75,7 @@ fn adr_with_two_tags_joins_both_groups() {
     )
     .unwrap();
 
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
 
     for tag in ["kafka", "logging"] {
         let skill = fs::read_to_string(out.join(tag).join("SKILL.md")).unwrap();
@@ -97,8 +97,8 @@ fn check_flags_group_stale_when_one_member_changes() {
         adr("tags: [kafka]\n", "Retention", "Seven days."),
     )
     .unwrap();
-    build_dir(&adrs, &out).unwrap();
-    assert!(check_dir(&adrs, &out).unwrap().is_empty());
+    build_dir(&adrs, &out, None).unwrap();
+    assert!(check_dir(&adrs, &out, None).unwrap().is_empty());
 
     fs::write(
         adrs.join("0002.md"),
@@ -107,7 +107,7 @@ fn check_flags_group_stale_when_one_member_changes() {
     .unwrap();
 
     assert_eq!(
-        check_dir(&adrs, &out).unwrap(),
+        check_dir(&adrs, &out, None).unwrap(),
         vec!["stale kafka".to_string()]
     );
     fs::remove_dir_all(root).unwrap();
@@ -121,14 +121,14 @@ fn group_removed_when_all_members_retire() {
         adr("tags: [kafka]\n", "Topics", "Prefix."),
     )
     .unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
 
     fs::write(
         adrs.join("0001.md"),
         "---\nstatus: superseded\ntags: [kafka]\n---\n# Topics\n\n## Decision\n\nPrefix.\n",
     )
     .unwrap();
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
 
     assert!(!out.join("kafka").exists());
     fs::remove_dir_all(root).unwrap();
@@ -144,7 +144,7 @@ fn tag_clashing_with_untagged_skill_fails_before_writes() {
     .unwrap();
     fs::write(adrs.join("0002.md"), adr("", "Kafka", "Use Kafka.")).unwrap();
 
-    let err = build_dir(&adrs, &out).unwrap_err();
+    let err = build_dir(&adrs, &out, None).unwrap_err();
 
     assert!(
         err.to_string().contains("both become skill `kafka`"),
@@ -163,7 +163,7 @@ fn fallback_body_keeps_single_title_in_group() {
     )
     .unwrap();
 
-    build_dir(&adrs, &out).unwrap();
+    build_dir(&adrs, &out, None).unwrap();
 
     let skill = fs::read_to_string(out.join("kafka/SKILL.md")).unwrap();
     assert_eq!(skill.matches("# Kafka notes").count(), 1, "{skill}");
@@ -184,7 +184,10 @@ fn yaml_comment_after_tag_is_not_part_of_tag() {
     )
     .unwrap();
 
-    assert_eq!(build_dir(&adrs, &out).unwrap(), vec!["kafka".to_string()]);
+    assert_eq!(
+        build_dir(&adrs, &out, None).unwrap(),
+        vec!["kafka".to_string()]
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -197,7 +200,7 @@ fn tagged_adr_with_comma_in_filename_fails_before_writes() {
     )
     .unwrap();
 
-    let err = build_dir(&adrs, &out).unwrap_err();
+    let err = build_dir(&adrs, &out, None).unwrap_err();
 
     assert!(err.to_string().contains("comma"), "{err}");
     assert!(!out.exists());

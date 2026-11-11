@@ -38,7 +38,6 @@ pub fn parse_cases(text: &str) -> Result<Vec<Case>, String> {
 #[derive(Debug, PartialEq)]
 pub struct Report {
     pub passed: usize,
-    pub total: usize,
     /// One line per miss: what was expected, what the model picked, and the prompt.
     pub misses: Vec<String>,
 }
@@ -69,7 +68,6 @@ pub fn evaluate(
         .collect();
     let mut report = Report {
         passed: 0,
-        total: cases.len(),
         misses: Vec::new(),
     };
     for case in cases {

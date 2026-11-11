@@ -8,7 +8,7 @@ fn built_skill_tracks_source_bytes_and_generator() {
     fs::create_dir_all(&adrs).unwrap();
     let text = "# JSON\n\n## Decision\n\nUse JSON.\n";
     fs::write(adrs.join("0001-json.md"), text).unwrap();
-    adr2skill::build_dir(&adrs, &out).unwrap();
+    adr2skill::build_dir(&adrs, &out, None).unwrap();
     let path = out.join("json/SKILL.md");
     let first = fs::read_to_string(&path).unwrap();
     assert!(
@@ -26,7 +26,7 @@ fn built_skill_tracks_source_bytes_and_generator() {
         env!("CARGO_PKG_VERSION")
     )));
     fs::write(adrs.join("0001-json.md"), format!("{text}\n")).unwrap();
-    adr2skill::build_dir(&adrs, &out).unwrap();
+    adr2skill::build_dir(&adrs, &out, None).unwrap();
     assert_ne!(first, fs::read_to_string(path).unwrap());
     fs::remove_dir_all(root).unwrap();
 }
