@@ -1,7 +1,11 @@
-# Put in skills repo as .github/workflows/sync-skills.yml.
-# Skills repo pulls ADR repo, rebuilds skills, opens PR. ADR repo never needs write access here.
-# ADR repo can trigger early: POST /repos/OWNER/SKILLS_REPO/dispatches {"event_type":"adr-changed"}.
-# Replace every SHA placeholder with reviewed full commit SHA.
+# Copy this file to your skills repo as .github/workflows/sync-skills.yml.
+# It pulls the ADR repo, rebuilds the skills and opens a pull request.
+# The ADR repo needs no write access to the skills repo.
+#
+# To trigger it from the ADR repo, send:
+#   POST /repos/OWNER/SKILLS_REPO/dispatches  {"event_type": "adr-changed"}
+#
+# Replace every YOUR_* and *_SHA placeholder before use.
 name: Sync ADR skills
 on:
   repository_dispatch:
@@ -24,7 +28,7 @@ jobs:
         with:
           repository: YOUR_ORG/YOUR_ADR_REPO
           path: adr-source
-          # Private ADR repo: read-only token or GitHub App token.
+          # For a private ADR repo, use a read-only token or a GitHub App token.
           token: ${{ secrets.ADR_READ_TOKEN }}
       - name: Record ADR commit
         id: adr

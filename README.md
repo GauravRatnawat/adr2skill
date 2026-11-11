@@ -1,91 +1,112 @@
 # adr2skill
 
-Turn architecture decision records into agent skills. Rust CLI. Build and check offline; eval needs model command. APM optional.
+Turn your architecture decision records (ADRs) into skills that coding agents such as Claude Code and Codex can load.
+
+You keep writing ADRs as usual. adr2skill reads them, keeps only the decision, and writes one `SKILL.md` per decision or per tag. A GitHub Action keeps a shared skills repo in sync with your ADR repo.
+
+## Contents
+
+- [Install](#install)
+- [Quick start](#quick-start)
+- [How ADRs become skills](#how-adrs-become-skills)
+- [Group ADRs by tag](#group-adrs-by-tag)
+- [Keep skills up to date](#keep-skills-up-to-date)
+- [GitHub Action](#github-action)
+- [Check that agents pick the right skill](#check-that-agents-pick-the-right-skill)
+- [Development](#development)
 
 ## Install
 
-```bash
-# From local checkout
-cargo install --path .
+You need Rust.
 
-# From private repo, needs GitHub read access
+```bash
 cargo install --git https://github.com/GauravRatnawat/adr2skill
 ```
 
-## Local ADRs
-
-Run from project where agent works:
+Or, from a local clone:
 
 ```bash
-adr2skill build /path/to/adrs .claude/skills
-adr2skill check /path/to/adrs .claude/skills
+cargo install --path .
 ```
 
-Claude Code uses `.claude/skills`. For Codex, use `.agents/skills` instead. Start new agent session after build. Try: `Read applicable architecture skills, then plan database migration.` Agents choose from names and descriptions; eval below checks routing.
+## Quick start
 
-Reads immediate `*.md` files only. No recursive scan. Point at ADR folder; keep index, README and templates outside it. Each active ADR becomes `<skills-dir>/<name>/SKILL.md`.
+From the project where your agent works:
 
-| Input | Skill keeps |
+```bash
+adr2skill build path/to/adrs .claude/skills
+adr2skill check path/to/adrs .claude/skills
+```
+
+Claude Code reads skills from `.claude/skills`. Codex reads them from `.agents/skills`. Start a new agent session after building so it picks up the new skills.
+
+## How ADRs become skills
+
+adr2skill reads the `*.md` files directly inside the folder you give it. It does not look in subfolders, so keep your index, README and templates somewhere else.
+
+It keeps only the part of each ADR an agent needs:
+
+| ADR format | What the skill keeps |
 | --- | --- |
-| MADR | Decision Outcome and its subsections |
-| Nygard | Decision and Consequences; drops numeric title prefix |
-| Y statement | Paragraph containing `we decided for` |
-| Other Markdown | Whole body as fallback; review by hand |
+| MADR | The "Decision Outcome" section and its subsections |
+| Nygard | The "Decision" and "Consequences" sections |
+| Y-statement | The paragraph containing "we decided for" |
+| Anything else | The whole body. Review these by hand. |
 
-Status comes from YAML header, Status heading, or leading body metadata. Superseded, rejected and deprecated skipped. Quoted values and letter case handled. Draft or missing status included. Review source decisions before use.
+**Status.** adr2skill reads the status from YAML front matter, a "Status" section, or a `Status:` line at the top of the body. ADRs that are superseded, rejected or deprecated are skipped. Drafts and ADRs with no status are included.
 
-Name uses ASCII title slug, then filename, then `adr`, capped at 64 chars. Duplicate names fail before writes. Source files stay untouched.
+**Names.** The skill name comes from the ADR title, turned into lowercase words joined by dashes (max 64 characters). Numbered titles like `2. Use PostgreSQL` drop the number. If the title gives nothing usable, the filename is used. Two ADRs that end up with the same name stop the build before anything is written.
 
-### Group by tag
+Your ADR files are never changed.
 
-Front matter `tags` groups ADRs. Each tag becomes one skill named after tag slug; members appear as `#` sections in filename order. ADR without tags keeps own skill.
+## Group ADRs by tag
+
+Add `tags` to an ADR's front matter to group related decisions into one skill:
 
 ```yaml
 ---
 status: accepted
-tags: [kafka, messaging]   # or `tags: kafka, messaging`, or `- kafka` list
+tags: [kafka, messaging]
 ---
 ```
 
-ADR with two tags lands in both skills. Tag matching untagged ADR's name fails before writes. Group metadata lists every member file and hash, comma separated; tagged ADR filename with comma fails before writes. YAML ` #` comments after tags ignored. Any member change marks group `stale`; all members retired removes group. Description lists member titles, capped at 1024 chars. Big groups dilute routing; prefer narrow tags.
+`tags: kafka, messaging` and a YAML list (`- kafka`) also work. Comments after a `#` are ignored.
 
-## GitHub ADRs
+How grouping works:
 
-CLI takes local folders. Clone source first. Replace placeholders with repo, reviewed commit SHA and actual ADR subfolder:
+- Each tag becomes one skill named after the tag, for example `kafka`.
+- Inside it, each ADR becomes a `#` section, in filename order.
+- An ADR with two tags appears in both skills.
+- ADRs without tags still get their own skill.
+- The build fails if a tag has the same name as an untagged ADR's skill.
+- The build fails if a tagged ADR's filename contains a comma.
 
-```bash
-git clone https://github.com/YOUR_ORG/YOUR_ADR_REPO.git adr-source
-git -C adr-source checkout REVIEWED_COMMIT_SHA
-adr2skill build adr-source/docs/adr /path/to/project/.claude/skills
-adr2skill check adr-source/docs/adr /path/to/project/.claude/skills
-```
+Keep tags narrow. A skill that covers too many topics gets a vague description, and agents are less likely to pick it at the right time.
 
-Private repo needs Git read access. Record source URL and commit in your project; skill metadata stores filename and hash only. Review source terms before sharing output.
+## Keep skills up to date
 
-For upstream changes, keep same checkout path:
+`check` compares your ADRs with the built skills. It never writes anything.
 
-```bash
-git -C adr-source fetch origin
-git -C adr-source checkout NEXT_REVIEWED_COMMIT_SHA
-adr2skill check adr-source/docs/adr /path/to/project/.claude/skills
-```
-
-Check exits 1 on drift. Review ADR diff, then repeat `build`. Run rebuild separately from expected failing check, since `&&` stops on exit 1. CLI does not fetch or watch upstream.
-
-## Source check and safe rebuild
-
-`check` writes nothing. Exit 0 prints `Skills current.` Exit 1 means drift or error; usage errors exit 2.
-
-| Row | Meaning |
+| Exit code | Meaning |
 | --- | --- |
-| `missing` | Expected skill absent |
-| `stale` | Source bytes or generated output changed |
-| `retired` | Intact owned skill has no active ADR |
-| `edited` | Expected output changed or belongs to other source; also tracks edited retired output while marker remains |
+| 0 | Skills are current. Prints `Skills current.` |
+| 1 | Something has drifted, or an error happened |
+| 2 | Wrong command usage |
 
-Build replaces only intact output owned by same source identity. Removes intact retired skills; preserves unrelated files. Hand edits cause clash at expected path. Edit ADR and rebuild instead. Direct output root, skill folder and skill file links refused. Keep output tree stable during build.
+Each drift line starts with one of these words:
 
-Each built skill has custom metadata:
+| Word | Meaning |
+| --- | --- |
+| `missing` | A skill that should exist is not there |
+| `stale` | The ADR changed since the skill was built. For a group, any member ADR changed. |
+| `retired` | A skill still exists but its ADR is no longer active |
+| `edited` | Someone changed the skill by hand, or it belongs to another source |
+
+To fix drift, review the ADR changes and run `build` again. Do not chain `check && build`: `check` exits 1 on drift, so `build` would never run.
+
+**What build will touch.** `build` only replaces or removes skills it created itself for the same source. Other files in the folder are left alone. If you edit a generated skill by hand, the next build refuses to overwrite it. Change the ADR instead. Symlinks in the output folder are refused.
+
+**Metadata.** Every skill records where it came from:
 
 ```yaml
 metadata:
@@ -94,103 +115,73 @@ metadata:
   adr2skill-generator: "0.1.0"
 ```
 
-Filename relative to input folder. Any source byte change asks rebuild, even dropped history. FNV hash detects accidental drift, provides no security proof. Fields belong to adr2skill, not universal provenance standard.
+For a group, both fields list every member, separated by commas. The hash detects accidental changes. It is not a security check.
 
-Default ownership tied to canonical source folder. For CI or moved checkouts, use same stable name on every build and check:
+**Stable source name.** By default, build output belongs to the ADR folder's full path. In CI the checkout path can change between runs, so give the source a fixed name and use it for every build and check:
 
 ```bash
-adr2skill build /path/to/adrs .apm/skills --source team/architecture
-adr2skill check /path/to/adrs .apm/skills --source team/architecture
+adr2skill build path/to/adrs .apm/skills --source team/architecture
+adr2skill check path/to/adrs .apm/skills --source team/architecture
 ```
 
-Choose unique name per source set; do not include commit SHA or local path. Name keeps output ownership portable; it does not fetch source or pin source revision. Record reviewed source and generator commits in sync tooling. Blank names fail. Output made without `--source` needs manual move-aside before switching to named ownership. Same applies to older unmarked output. Missing or changed marker can prevent tracking retired files. Check sees local source only.
+Pick one unique name per ADR set. Do not put a commit SHA or local path in it. Skills built without `--source` must be moved aside by hand before you switch to a named source.
 
 ## GitHub Action
 
-After source and target checkouts, one step builds generator and updates skills:
+The action builds adr2skill and runs `build` then `check` in one step. It needs no model and no extra tools.
 
 ```yaml
-- uses: GauravRatnawat/adr2skill@FULL_REVIEWED_COMMIT_SHA
+- uses: GauravRatnawat/adr2skill@<full commit SHA>
   with:
-    source-directory: adr-source/adr
-    skills-directory: .apm/skills
-    source-id: team/architecture
+    source-directory: adr-source/adr   # folder with your ADRs
+    skills-directory: skills           # where skills go (default: .apm/skills)
+    source-id: team/architecture       # stable source name (default: architecture-decisions)
 ```
 
-Action sets up Rust, builds locked generator, then runs build and check. No model or APM needed. Changes stay in runner workspace; caller handles PR or artifact upload.
+The action only changes files on the runner. Your workflow decides what to do with them, such as opening a pull request.
 
-Separate ADR and skills repos: skills repo pulls. [Sync workflow](examples/github/sync-skills.yml) runs on schedule, manual run or `repository_dispatch` from ADR repo, checks out ADRs read-only, rebuilds skills and opens one PR with ADR commit in body. Write access stays in skills repo.
+### Separate ADR and skills repos
 
-Private GitHub action access must allow caller repo. Private action under different owner may require authenticated checkout followed by `uses: ./adr2skill`; action cannot use input token to grant access to its own download. Keep repo private until sharing policy chosen.
+If your ADRs and your shared skills live in different repos, let the skills repo pull from the ADR repo. Copy [`examples/github/sync-skills.yml`](examples/github/sync-skills.yml) into the skills repo. It:
 
-## Use in agent-control with APM
+1. Runs every Monday, on demand, or when the ADR repo sends a `repository_dispatch` event of type `adr-changed`.
+2. Checks out the ADR repo with a read-only token.
+3. Runs this action.
+4. Opens one pull request that names the ADR commit it was built from.
 
-Generic example: project named `agent-control`, proposed package `engineering`. Follow your project's own authoring, licence and release rules.
+Only the skills repo needs write access. Replace every placeholder in the file before using it.
 
-```bash
-cd /path/to/agent-control
-adr2skill build /path/to/adrs packages/engineering/.apm/skills
-adr2skill check /path/to/adrs packages/engineering/.apm/skills
-```
+**Private repos.** If adr2skill is private, its access settings must allow the calling repo. If it belongs to a different owner, check it out with a token and use `uses: ./adr2skill` instead.
 
-Create `packages/engineering/apm.yml` if package new:
+### Using APM
 
-```yaml
-name: engineering-skills
-version: 0.1.0
-description: Architecture rules for code work.
-author: YOUR_ORG
-license: MIT
-includes: auto
-dependencies:
-  apm: []
-  mcp: []
-```
+To package the skills with [Microsoft APM](https://github.com/microsoft/apm), see the [APM example](examples/apm/README.md).
 
-Replace example licence and version with project values. Generated ADR metadata does not replace project provenance rules. Review output, generate package lock with APM, run project checks, then submit through normal PR flow:
+## Check that agents pick the right skill
 
-```bash
-cd packages/engineering
-apm install --target claude,codex
-```
-
-Commit generated skills, manifest and APM lockfile together. Include source ADRs if stored in same repo. Hand adapted skills need manual merge on later rebuild. Keep marketplace output under existing release tooling.
-
-Consumer adds source package under existing manifest's `dependencies.apm`:
-
-```yaml
-dependencies:
-  apm:
-    - /absolute/path/to/agent-control/packages/engineering
-```
-
-Run `apm install --target claude,codex` from consumer project. APM installs skills; adr2skill checks source freshness in source checkout. For frozen install, audit and shared Git package use, see [APM sample](examples/apm/README.md).
-
-## Eval
+`eval` asks a model which skill it would load for each task in a list, and reports the misses.
 
 ```bash
 cargo run -- build examples/adr target/example-skills
-cargo run -- eval target/example-skills examples/cases.txt \
-  --ask "sh examples/ask-claude.sh"
+cargo run -- eval target/example-skills examples/cases.txt --ask "sh examples/ask-claude.sh"
 ```
 
-Cases use `skill-name: task` or `none: task`. Model gets names, descriptions and task on stdin; must emit one known name or `none`. Surrounding quotes or backticks accepted. Invalid input fails before calls. Exit 0 means all cases pass; misses, bad replies and model errors exit 1.
+Each line in the cases file is `skill-name: task`, or `none: task` when no skill should load. The model sees only skill names, descriptions and the task, and must answer with one skill name or `none`. Exit code 0 means every case passed.
 
-Default command `claude -p`. Wrapper above disables tools and external MCP config. Model login needed; calls can cost money. `--ask` supports shell quoting, escaped spaces and empty args, with no shell expansion. Example: `--ask "'/path with spaces/model' --label 'two words'"`. Caller must bound model runtime for unattended use.
+The default model command is `claude -p`. The example script [`examples/ask-claude.sh`](examples/ask-claude.sh) turns off tools and MCP servers. Model calls need a login and may cost money.
 
-Eval measures one routing choice per task, not policy compliance. [Live results](validation/results.md): same 12 synthetic cases passed twice; two agent smoke cases checked relevant load and unrelated skip. [APM results](validation/apm.md) record install and integrity checks.
+`eval` checks that the agent picks the right skill. It does not check that the agent follows the decision. Recorded runs: [routing results](validation/results.md), [APM results](validation/apm.md).
 
-## Develop
+## Development
 
 ```bash
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
-cargo build --release
 ```
 
-Tests need no model login. Live eval opt in. Coverage percent unmeasured.
+Tests need no model login. CI runs the same checks and runs the action on the sample ADRs.
 
 ## License
 
-MIT. Sample ADRs synthetic.
+MIT. The sample ADRs are made up.

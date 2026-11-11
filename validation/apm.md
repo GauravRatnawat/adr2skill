@@ -1,10 +1,12 @@
 # APM validation
 
-2026-10-24. Microsoft APM 0.30.0. Synthetic sample ADRs only.
+Run on 2026-10-24 with Microsoft APM 0.30.0, using only the made-up sample ADRs.
 
-`apm run build` made three skills. `apm run check` printed `Skills current.`
+## What we ran
 
-Isolated consumer used local package dependency, then ran:
+In the package folder, `apm run build` made three skills and `apm run check` printed `Skills current.`
+
+In a separate test project that depended on the package by local path:
 
 ```bash
 apm install --target claude,codex
@@ -12,8 +14,20 @@ apm install --frozen --target claude,codex
 apm audit --ci --no-policy
 ```
 
-All pass. Audit passed 10 checks, no drift. Separate `apm pack --offline` bundle install also deployed three skills for Claude and Codex. All 12 installed copies across both routes matched generated source bytes, metadata intact.
+## Results
 
-APM 0.30.0 plugin pack emitted no embedded lockfile for local-only sample despite success message. Bundle install warned integrity check skipped. Relative bundle path with `--root` failed lookup; absolute path worked. Manifest flow generated lock and passed frozen install plus audit.
+- All three commands passed. The audit passed 10 checks and found no drift.
+- A bundle made with `apm pack --offline` also installed three skills for both Claude and Codex.
+- All 12 installed copies, across both install routes, matched the generated files byte for byte, metadata included.
 
-Org policy repo unavailable during install. Audit disabled policy discovery; no policy compliance claimed. No remote package update or publication tested. These offline checks add no model routing proof.
+## Problems found
+
+- The `apm pack` bundle had no lockfile, even though APM reported success. Installing it warned that the integrity check was skipped.
+- Installing the bundle from a relative path with `--root` failed. An absolute path worked.
+- The manifest install created a lockfile and passed both the frozen install and the audit.
+
+## Not covered
+
+- Organisation policy checks. The policy repo was not available, so policy discovery was turned off.
+- Updating or publishing a remote package.
+- Whether agents pick the right skill. See [routing results](results.md) for that.
