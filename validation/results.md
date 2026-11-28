@@ -1,5 +1,20 @@
 # Live eval results
 
+## Claude Sonnet 5.5 routing (2026-11-28)
+
+`examples/ask-claude.sh` now passes the full model ID `claude-sonnet-5-5` instead of the `sonnet` alias, because an alias can be remapped to another model. A probe call with `--output-format json` reported `modelUsage` for `claude-sonnet-5-5` only.
+
+Same skills from `examples/adr`, same 12 cases in `examples/cases.txt`:
+
+| Run | Should load | Should skip | Total |
+| --- | --- | --- | --- |
+| First run | 6/6 | 6/6 | 12/12 |
+| Repeat | 6/6 | 6/6 | 12/12 |
+
+Still no holdout set, no tag-grouped skills, and no agent smoke test with this model.
+
+## Earlier run (2026-10-24)
+
 Run on 2026-10-24 (UTC). The `sonnet` alias resolved to the model `codex/gpt-6.1-sol` on this machine, so these results say nothing about Claude Sonnet itself.
 
 ## Routing
@@ -30,7 +45,7 @@ Neither run hit a permission denial, and the sample files stayed unchanged. An e
 - Routing shows which skill the agent picks, not whether it follows the decision over time.
 - The smoke test covers one load and one skip, not every agent or task.
 - No comparison with giving the agent the raw ADRs.
-- No runs with the Codex CLI, Copilot, or real Claude models.
+- No runs with the Codex CLI or Copilot. Claude Sonnet 5.5 routing is covered above.
 - Source metadata and tag grouping were added after these runs.
 
 To repeat, use the `eval` command in the [README](../README.md#check-that-agents-pick-the-right-skill). Model calls are opt-in.
