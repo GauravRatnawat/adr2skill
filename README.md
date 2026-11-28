@@ -53,9 +53,9 @@ It keeps only the part of each ADR an agent needs:
 | Y-statement | The paragraph containing "we decided for" |
 | Anything else | The whole body. Review these by hand. |
 
-**Status.** adr2skill reads the status from YAML front matter, a "Status" section, or a `Status:` line at the top of the body. ADRs that are superseded, rejected or deprecated are skipped. Drafts and ADRs with no status are included.
+**Status.** adr2skill reads the status from YAML front matter, a "Status" section, a `Status:` line at the top of the body, or a `| Status | ... |` row in a header table above the first `##` heading. In a table row that lists every option, the **bold** one counts: `Draft \| **Accepted** \| Superseded` means accepted. ADRs that are superseded, rejected or deprecated are skipped. Drafts and ADRs with no status are included.
 
-**Names.** The skill name comes from the ADR title, turned into lowercase words joined by dashes (max 64 characters). Numbered titles like `2. Use PostgreSQL` drop the number. If the title gives nothing usable, the filename is used. Two ADRs that end up with the same name stop the build before anything is written.
+**Names.** The skill name comes from the ADR title, turned into lowercase words joined by dashes (max 64 characters). Numbered titles like `2. Use PostgreSQL` or `ADR-0002: Use PostgreSQL` drop the number. Long names are cut at the last whole word. If the title gives nothing usable, the filename is used. Two ADRs that end up with the same name stop the build before anything is written.
 
 Your ADR files are never changed.
 
@@ -71,6 +71,16 @@ tags: [kafka, messaging]
 ```
 
 `tags: kafka, messaging` and a YAML list (`- kafka`) also work. Comments after a `#` are ignored.
+
+ADRs without front matter can use a `Topic` row in the header table instead:
+
+```markdown
+| Status | **Accepted** |
+| Tags   | process, guideline |
+| Topic  | git-process |
+```
+
+Only `Topic` groups. A `Tags` row in the table is left alone, because teams often use it for broad categories such as `guideline`, and grouping on those makes one huge skill.
 
 How grouping works:
 
