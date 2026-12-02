@@ -38,6 +38,7 @@ fn parse(text: &str, fallback_name: &str) -> Option<Adr> {
     let (meta, body) = split_frontmatter(text);
     let status = status(meta)
         .or_else(|| body_status(body))
+        .or_else(|| header_cell(body, "status").map(|cell| normalized_status(&chosen(&cell))))
         .unwrap_or_default();
     if INACTIVE_STATUSES.iter().any(|s| status.starts_with(s)) {
         return None;
@@ -56,7 +57,9 @@ fn parse(text: &str, fallback_name: &str) -> Option<Adr> {
         name,
         decision: decision(body),
         topic,
-        tags: tags(meta),
+        tags: Some(tags(meta))
+            .filter(|tags| !tags.is_empty())
+            .unwrap_or_else(|| header_topics(body)),
     })
 }
 
@@ -135,6 +138,49 @@ fn tags(meta: &str) -> Vec<String> {
         return tags;
     }
     Vec::new()
+}
+
+/// Header table row `| Key | value |` before the first `##` heading; key matched case-insensitively.
+/// Escaped pipes (`\|`) stay inside the cell.
+fn header_cell(body: &str, key: &str) -> Option<String> {
+    body.lines()
+        .map(str::trim)
+        .take_while(|line| !line.starts_with("## "))
+        .filter(|line| line.starts_with('|'))
+        .find_map(|line| {
+            let cells: Vec<String> = line
+                .replace("\\|", "\u{0}")
+                .split('|')
+                .map(|cell| cell.trim().replace('\u{0}', "|"))
+                .collect();
+            match cells.as_slice() {
+                [_, k, v, ..] if k.eq_ignore_ascii_case(key) => Some(v.clone()),
+                _ => None,
+            }
+        })
+}
+
+/// Choice row `Draft | **Accepted** | Superseded` picks the bold option; plain value stays.
+fn chosen(cell: &str) -> String {
+    cell.split_once("**")
+        .and_then(|(_, rest)| rest.split_once("**"))
+        .map_or(cell, |(bold, _)| bold)
+        .to_string()
+}
+
+/// Header table `| Topic | a, b |` groups ADRs like front matter tags. `Tags` row stays category data.
+fn header_topics(body: &str) -> Vec<String> {
+    let mut topics: Vec<String> = Vec::new();
+    for topic in header_cell(body, "topic")
+        .unwrap_or_default()
+        .split(',')
+        .map(slug)
+    {
+        if !topic.is_empty() && !topics.contains(&topic) {
+            topics.push(topic);
+        }
+    }
+    topics
 }
 
 /// YAML comment starts at ` #`; `c#` inside a value stays.
@@ -463,11 +509,16 @@ fn y_statement(body: &str) -> Option<&str> {
         .find(|p| p.to_lowercase().contains("we decided for"))
 }
 
-/// `2. Use PostgreSQL` becomes `Use PostgreSQL`; `2FA for admins` stays as is.
+/// `2. Use PostgreSQL` and `ADR-0002: Use PostgreSQL` become `Use PostgreSQL`;
+/// `2FA for admins` stays as is.
 fn strip_number(title: &str) -> &str {
-    let rest = title.trim_start_matches(|c: char| c.is_ascii_digit());
-    match rest.strip_prefix(". ") {
-        Some(stripped) if rest.len() < title.len() => stripped,
+    let unprefixed = title
+        .get(..3)
+        .filter(|head| head.eq_ignore_ascii_case("adr"))
+        .map_or(title, |_| title[3..].trim_start_matches(['-', ' ']));
+    let rest = unprefixed.trim_start_matches(|c: char| c.is_ascii_digit());
+    match rest.strip_prefix(". ").or_else(|| rest.strip_prefix(": ")) {
+        Some(stripped) if rest.len() < unprefixed.len() => stripped,
         _ => title,
     }
 }
@@ -479,7 +530,12 @@ fn slug(title: &str) -> String {
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join("-");
-    name[..name.len().min(MAX_SKILL_NAME_LEN)]
-        .trim_end_matches('-')
+    if name.len() <= MAX_SKILL_NAME_LEN {
+        return name;
+    }
+    // Cut at the last whole word; one giant word still gets a hard cut.
+    let cut = &name[..MAX_SKILL_NAME_LEN + 1];
+    cut.rfind('-')
+        .map_or(&name[..MAX_SKILL_NAME_LEN], |end| &cut[..end])
         .to_string()
 }
